@@ -739,3 +739,9 @@ Upgraded the repository per the target multi-agent Cognitive Digital Twin archit
    - Updated `Start-CollegeDemo.ps1` to launch WSL Mosquitto `:1883` and pass `--mqtt` alongside `--postgres`, verified live `/v1/agents/contracts` (`ROLES=6`), `/v1/exchange/examples` (`HELPED=1`, `WITHHELD=1`), twin endpoint (`UI=200`), and completed final post-edit checks (counts recorded in final run verification).
    - Host Chrome remote debugging (`C:\Users\Hp\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`) remained disabled on host Chrome, so automated browser screenshots were recorded as blocked rather than bypassed.
 
+### Desktop and mobile demo verification · 15 December 2026
+
+- An isolated Chrome session completed the walkthrough at 1440 × 900 and 390 × 844. The mobile run initially exposed a clipped **Read source** button in the simulation. The simulation layout now fits the viewport and both runs opened a retrieved manual excerpt and downloaded the investigation report. See the [16 screenshots](screenshots/README.md).
+- The frontend integration suite now defaults to the documented in-memory fixture on port 18090. An earlier invocation against the persistent demo added synthetic review and outcome records and published version 2.0 of the seeded overheating case. That publication was withdrawn and its audit history retained.
+- No serial ports were enumerated on the demo host. Physical trial measurements and participant sessions remain pending. Blank [physical trial](../hardware/motor_gateway/physical_trial_log.csv) and [participant task](templates/ui_task_log.csv) logs are ready for approved sessions.
+

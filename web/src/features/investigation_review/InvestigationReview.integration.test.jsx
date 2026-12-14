@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { InvestigationReview } from './InvestigationReview';
 
-const LIVE_API_BASE = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:8000';
+const LIVE_API_BASE = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:18090';
 
 describe('InvestigationReview Live Backend Integration Tests', () => {
   it('fetches seeded overheating & vibration investigations, resolves citations, and enforces RBAC + tenant masking', async () => {

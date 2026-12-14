@@ -337,7 +337,7 @@ export function RoleWorkbench({
                     }}
                     data-testid={`retrieved-passage-${idx}`}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <div className="retrieved-passage-heading" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <strong>
                         {p.document_title} (v{p.document_revision}) · {p.section_locator}
                       </strong>

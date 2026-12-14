@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { KnowledgeSharing } from './KnowledgeSharing';
 
-const LIVE_API_BASE = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:8000';
+const LIVE_API_BASE = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:18090';
 
 describe('KnowledgeSharing Live Backend Integration Tests', () => {
   it('promotes, previews, publishes, enforces non-publisher 403, and withdraws on live server', async () => {
@@ -43,6 +43,7 @@ describe('KnowledgeSharing Live Backend Integration Tests', () => {
       <KnowledgeSharing
         sessionToken="token-admin-motorcorp"
         apiBaseUrl={LIVE_API_BASE}
+        initialCaseId="lcase-job-seed-overheat-01"
       />
     );
 
@@ -56,13 +57,12 @@ describe('KnowledgeSharing Live Backend Integration Tests', () => {
     });
 
     fireEvent.click(screen.getByTestId('ks-publish-btn'));
+    const receipt = await screen.findByText(/^Published immutable exchange case sc-lcase-job-seed-overheat-01 v/);
+    const version = receipt.textContent.match(/ v([\d.]+)\.$/)[1];
+    const publicationTitle = `sc-lcase-job-seed-overheat-01 v${version}`;
+    fireEvent.click(await screen.findByTestId(`ks-withdraw-sc-lcase-job-seed-overheat-01-${version}`));
     await waitFor(() => {
-      expect(screen.getByTestId('ks-pub-list')).toHaveTextContent('sc-lcase-job-seed-overheat-01');
-    });
-
-    fireEvent.click(screen.getByTestId('ks-withdraw-sc-lcase-job-seed-overheat-01-1.0'));
-    await waitFor(() => {
-      expect(screen.getByTestId('ks-pub-list')).toHaveTextContent('withdrawn');
+      expect(screen.getByText(publicationTitle, { exact: true }).closest('li')).toHaveTextContent('withdrawn');
     });
   });
 });

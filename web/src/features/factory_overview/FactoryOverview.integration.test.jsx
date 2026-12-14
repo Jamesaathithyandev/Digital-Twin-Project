@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import { FactoryOverview } from './FactoryOverview';
 
-const LIVE_BACKEND_URL = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:8000';
+const LIVE_BACKEND_URL = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:18090';
 
 describe('FactoryOverview live integration against seeded backend', () => {
   afterEach(() => {

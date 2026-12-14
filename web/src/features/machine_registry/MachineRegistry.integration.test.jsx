@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MachineRegistry } from './MachineRegistry';
 
-const LIVE_BACKEND_URL = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:8000';
+const LIVE_BACKEND_URL = process.env.CDT_TEST_API_URL || 'http://127.0.0.1:18090';
 
 describe('MachineRegistry live integration tests against running backend server', () => {
   it('loads authorized machines list for MotorCorp admin from live backend', async () => {

@@ -47,6 +47,8 @@ For each task (`T1`–`T4`), trained proctors record using a structured log shee
 
 ## 5. Current Evidence Status
 
+Use the [blank task log](templates/ui_task_log.csv) to record one row per participant, condition and task after departmental approval and consent. Record participant codes only. Keep completed logs in private study storage.
+
 - **Protocol Document:** Ready (`UI_Evaluation_Study_Protocol.md`).
 - **Software Readiness:** All target screens (`Factory`, `Simulation`, `Investigations`, `Knowledge Library`, `Assistant`, `Reports`, `Shared Cases`) implemented and automated Vitest + browser workflow tests verified.
 - **Participant Execution Status:** **`PENDING_HUMAN_UI_TRIALS`** — Pending participant scheduling and institutional/departmental approval. Results table will be populated solely from logged participant sessions once conducted.

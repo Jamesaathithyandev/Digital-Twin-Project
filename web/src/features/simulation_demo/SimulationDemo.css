@@ -43,6 +43,10 @@
 .demo-followup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .demo-followup .demo-boundary { font-size: .79rem; margin-top: 12px; }
 @media (max-width: 740px) {
+  .demo-workspace, .demo-playback { grid-template-columns: minmax(0, 1fr); }
+  .demo-control-row select { max-width: 100%; }
+  .role-workbench { overflow-wrap: anywhere; }
+  .retrieved-passage-heading { flex-wrap: wrap; }
   .demo-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .demo-comparison summary { width: fit-content; font-weight: 650; cursor: pointer; }

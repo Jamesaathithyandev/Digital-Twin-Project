@@ -17,3 +17,5 @@ Verification is strictly separated across three levels:
    - Procurement and delivery of motor, driver, ESP32 controller, transducer array, and protective guards (§6).
    - Supervisor pre-energization safety review and independent local emergency stop verification (`HW-01`).
    - Rest/nominal physical reference calibration records (`§5`, `HW-08`).
+
+The [blank physical trial log](physical_trial_log.csv) captures one channel/reference comparison per row. Record the instrument, tolerance and approved setup identifier for each run. Link the raw trace and the lab’s sign-off from the completed record.

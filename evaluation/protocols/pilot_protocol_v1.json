@@ -1,0 +1,60 @@
+{
+  "protocol_version": "pilot-v1.0-frozen",
+  "freeze_status": "frozen_after_pilot",
+  "study": "Context-Aware Validated Federated Knowledge Sharing for Cognitive Digital Twin Maintenance",
+  "reference_document": "CDT-DOC-016 v1.0",
+  "model": {
+    "reasoner_id": "DeterministicSystemCReasoner",
+    "model_version": "deterministic-system-c-v1",
+    "prompt_version": "system-c-prompt-v1",
+    "model_is_substitute": true,
+    "disclosure": "Deterministic multi-channel software model substitute used for repeatable verification prior to real external LLM evaluation."
+  },
+  "anomaly_detector": {
+    "profile_version": "1.0.0",
+    "reporting_interval_seconds": 1.0,
+    "window_seconds": 10.0,
+    "min_coverage": 0.60,
+    "scale_floor": 0.5,
+    "warning_threshold": 3.0,
+    "alert_threshold": 5.0,
+    "confirmation_policy": "two_consecutive_scored_alert_windows",
+    "episode_match_tolerance_seconds": 10.0,
+    "system_a_fixed_threshold_c": 70.0
+  },
+  "cvfks_policy": {
+    "policy_version": "cvfks-pilot-v1",
+    "weights": { "w_m": 0.25, "w_f": 0.25, "w_o": 0.25, "w_e": 0.25 },
+    "admission_threshold": 0.70,
+    "capacity": 2
+  },
+  "cohorts": {
+    "development_pilot": {
+      "fault_episodes": 18,
+      "per_fault_target": 3,
+      "healthy_episodes": 6
+    },
+    "held_out": {
+      "fault_episodes": 60,
+      "per_fault_target": 10,
+      "subgroups_per_fault": {
+        "compatible_precedent": 4,
+        "misleading_near_match": 4,
+        "unavailable_insufficient": 2
+      },
+      "healthy_episodes": 18
+    }
+  },
+  "statistics": {
+    "bootstrap_seed": 20261213,
+    "bootstrap_resamples": 2000,
+    "cluster_unit": "replay_family_id",
+    "mcnemar_test": "exact_two_sided"
+  },
+  "nfr_targets": {
+    "nfr05_telemetry_latency_p95_seconds": 3.0,
+    "nfr06_held_out_anomaly_f1_target": 0.90,
+    "nfr07_held_out_root_cause_accuracy_target": 0.80,
+    "nfr08_diagnostic_traceability_target": 1.00
+  }
+}

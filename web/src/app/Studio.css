@@ -1,0 +1,185 @@
+/* The header, floor and floating instruments share one continuous surface. */
+.app-shell {
+  --ui-canvas: #22232d;
+  --ui-panel: #30313d;
+  --ui-line: #474856;
+  --ui-ink: #f5f4fb;
+  --ui-muted: #b5b5c7;
+  --studio-card: #30313d;
+  --lavender: #b5a9fb;
+  min-height: 100svh;
+  box-sizing: border-box;
+  padding: 0;
+  background: var(--ui-canvas);
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+.app-frame {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  max-width: none;
+  min-height: 100svh;
+  margin: 0;
+  padding: 18px 20px 22px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ui-canvas);
+  column-gap: 8px;
+  grid-template-columns: 70px minmax(0,1fr);
+  grid-template-rows: max-content max-content 1fr;
+}
+.app-frame:has(.rendered-floor) {
+  background-color:var(--ui-canvas);
+  background-image:
+    linear-gradient(28deg,transparent 49.65%,#9da0bf09 50%,transparent 50.35%),
+    linear-gradient(152deg,transparent 49.65%,#9da0bf09 50%,transparent 50.35%);
+  background-size:106px 57px;
+}
+.app-topbar { padding: 0 0 0 10px; margin: 0 0 19px; min-height: 36px; border: 0; }
+.app-brand-title { gap: 21px; font-size: clamp(19px,1.65vw,26px); letter-spacing: -.035em; font-weight: 600; }
+.app-brand-title svg { color: #b2a4ff; }
+.app-brand-title::before { display:none; }
+.app-topbar .app-nav-group { display:flex; gap:9px; width:auto; align-items:center; }
+.launch-simulation, .app-topbar .session-toggle-btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; height:34px; cursor:pointer;
+  border:0; border-radius:24px; font-size:12px; font-weight:600;
+}
+.launch-simulation { padding:0 15px; background:#b7abfb; color:#211d34; }
+.launch-simulation:hover { background:#c9bfff; }
+.app-topbar .session-toggle-btn { width:34px; padding:0; background:#464458; color:#eeeafa; }
+.app-frame > .app-nav { padding:0; margin-top:clamp(64px,9vh,105px); gap:19px; }
+.app-frame > .app-nav .nav-tab-btn { font-size:10.5px; font-weight:500; color:#c4c3d1; }
+.nav-symbol { width:39px; height:39px; border:0; background:#353642; color:#dddae8; }
+.nav-tab-btn:is(:hover,.is-active) .nav-symbol { background:#e0dafd; color:#292538; }
+.factory-overview-container { overflow:visible; padding:0; background:transparent; border:0; border-radius:0; display:block; position:relative; }
+.factory-switcher-bar { position:relative; z-index:2; width:fit-content; max-width:100%; padding:0; margin-bottom:8px; gap:9px; }
+.site-select-label { color:var(--ui-muted); font-size:11px; }
+.switcher-pills { gap:2px; background:#30313c; border-radius:18px; padding:3px; }
+.factory-pill, .factory-pill.is-active { display:block; padding:5px 10px; border:0; border-radius:16px; box-shadow:none; }
+.factory-pill { background:transparent; color:#c4c4d3; }
+.factory-pill.is-active { background:#4c485e; color:#faf8ff; }
+.factory-pill-name { font-size:11px; font-weight:500; }
+.factory-workspace-grid {
+  position:relative; display:grid; align-items:stretch; gap:16px;
+  grid-template-columns:clamp(172px,22%,245px) minmax(0,1fr) clamp(204px,22%,310px);
+  grid-template-areas:'list floor detail';
+  min-height:max(545px,calc(100svh - 140px));
+}
+.workspace-left-rail {
+  grid-area:list; align-self:start; margin-top:16px;
+}
+.workspace-left-rail .equipment-list-panel,.instrument-card,.workspace-right-detail .detail-header {
+  box-sizing:border-box; background:var(--studio-card); border:1px solid #ffffff09; border-radius:14px;
+  box-shadow:0 3px 12px #11121a15;
+}
+.workspace-left-rail .equipment-list-panel { padding:13px 12px 8px; }
+.panel-head-row { align-items:flex-start; margin-bottom:7px; }
+.panel-title,.instrument-card h3 { font-size:14px; font-weight:600; letter-spacing:-.02em; }
+.panel-count-badge,.detail-location-line { font-size:11px; color:#b9b8c8; }
+.list-expand { background:none; border:0; padding:2px; color:var(--lavender); font-size:11px; cursor:pointer; }
+.workspace-left-rail .equipment-list { display:grid; grid-template-columns:1fr; gap:0; overflow:auto; max-height:113px; scrollbar-width:thin; scrollbar-color:#585665 transparent; }
+.workspace-left-rail .is-expanded .equipment-list { max-height:330px; }
+.workspace-left-rail .equipment-row-btn {
+  display:grid; grid-template-columns:50px 1fr 10px; align-items:center; gap:8px; border:0; border-radius:6px;
+  padding:5px 3px; min-height:54px; background:transparent;
+}
+.workspace-left-rail .equipment-row-btn:hover, .workspace-left-rail .equipment-row-btn.is-selected { background:#ffffff08; }
+.eq-thumb { width:50px; height:40px; object-fit:contain; border-radius:5px; background:#292a34; }
+.eq-row-top { min-width:0; gap:3px; }
+.workspace-left-rail .eq-row-name { font-size:12px; font-weight:550; }
+.eq-status-chip { font-size:10px; }
+.row-chevron { color:#bcb9ce; font-size:15px; }
+.workspace-center-floor { position:relative; }
+.rendered-floor { position:absolute; inset:0; }
+.model-viewport { position:absolute; inset:0; overflow:hidden; display:flex; align-items:center; justify-content:center; touch-action:pan-y; cursor:grab; }
+.model-viewport:active { cursor:grabbing; }
+.model-art { position:relative; width:min(95%, calc(100svh - 230px)); margin:0; }
+.floor-render { width:100%; height:auto; display:block; user-select:none; filter:drop-shadow(0 13px 12px #0d0c194a); }
+.machine-pin {
+  width:29px; height:29px; padding:0; position:absolute; transform:translate(-50%,-90%); cursor:pointer;
+  display:grid; place-items:center; border:1px solid #fffc; border-radius:50%; background:#f0eef8; color:#524c69; box-shadow:0 2px 7px #18132960;
+}
+.machine-pin[aria-pressed=true] { color:#413475; background:#d9d1ff; }
+.machine-pin span { display:none; position:absolute; bottom:calc(100% + 4px); white-space:nowrap; background:#21212e; color:white; border-radius:5px; padding:4px 7px; }
+.machine-pin:is(:hover,:focus-visible) { z-index:1; }
+.machine-pin:is(:hover,:focus-visible) span { display:block; }
+.scene-controls { position:absolute; right:0; top:-30px; display:flex; gap:4px; z-index:3; }
+.scene-controls button,.refresh-instrument {
+  width:29px;height:29px; display:grid;place-items:center; padding:0; border:0;border-radius:50%;cursor:pointer;background:#343540;color:#eeeaf8;font-size:18px;
+}
+.scene-controls button:disabled { opacity:.45; }
+.pin-switch { position:absolute; z-index:1; left:0;bottom:7px; display:flex;align-items:center;gap:10px; padding:15px 12px;
+  min-width:160px;background:var(--studio-card);color:var(--ui-ink);border:1px solid #ffffff0b;border-radius:12px;font-size:12px;cursor:pointer;}
+.pin-switch i { position:relative; margin-left:auto; width:27px;height:15px;border-radius:10px;background:#585863;}
+.pin-switch i::before { content:'';position:absolute;top:3px;left:3px;width:9px;height:9px;border-radius:50%;background:#fff;}
+.pin-switch[aria-pressed=true] i { background:#9185d3; }
+.pin-switch[aria-pressed=true] i::before { left:15px; }
+.workspace-right-detail { margin-top:-38px; }
+.workspace-right-detail .equipment-detail-panel { padding:0; border:0; background:transparent; }
+.workspace-right-detail .detail-header { position:relative; padding:14px; gap:8px; }
+.workspace-right-detail .detail-eyebrow-row, .workspace-right-detail .detail-context { display:none; }
+.workspace-right-detail .detail-asset-name { font-size:15px; font-weight:600; line-height:1.3; }
+.detail-portrait { display:block; width:135px;height:91px;object-fit:contain; margin:0 auto; }
+.workspace-right-detail .detail-jump-btn { justify-self:stretch; border-radius:14px; font-size:11px; padding:6px 10px; background:#454450; color:#edeafa; }
+.workspace-right-detail .detail-jump-btn:hover { background:#555364; }
+.workspace-right-detail .detail-location-line { margin:3px 0 0; font-size:11px; }
+.instruments { display:grid;gap:12px; }
+.workspace-right-detail .detail-twin-stack { margin-top:12px; }
+.instrument-card { padding:13px 14px; }
+.instrument-card header { display:flex;align-items:center;justify-content:space-between; }
+.instrument-card h3 { margin:0; }
+.refresh-instrument { width:24px;height:24px;background:#41424e; }
+.speed-display { display:flex;align-items:center;justify-content:center;gap:11px;margin:16px 0 9px; }
+.speed-display strong { font-size:clamp(17px,1.55vw,24px);font-weight:550;letter-spacing:-.04em; }
+.speed-wheel { font-size:32px;line-height:1;color:#c6bafd; }
+.instrument-meta { display:flex;justify-content:center;gap:8px;font-size:10.5px;color:#c6c4d2; }
+.instrument-meta span+span { border-left:1px solid #74717e;padding-left:8px;text-transform:capitalize; }
+.drive-card dl { display:flex;justify-content:space-around;border-top:1px solid #ffffff16;padding-top:10px;margin:12px 0 0; }
+.drive-card dt { color:#b9b6c6;font-size:10.5px; }
+.drive-card dd { font-size:12px;margin:2px 0 0; }
+.temperature-dial { width:100px;height:100px; margin:12px auto 8px;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:repeating-conic-gradient(from 0deg,#b6a9de 0 1deg,transparent 1deg 8deg); }
+.temperature-dial::before { content:'';position:absolute;inset:4px;border-radius:50%;background:var(--studio-card);border:3px solid var(--studio-card);box-shadow:inset 0 0 0 1px #676173; }
+.temperature-dial span { z-index:1;color:#f1eefb;font-size:18px;font-weight:550; }
+.machine-focus .detail-portrait { width:200px;height:125px; }
+.workflow-view button,.machine-focus button { font-weight:550; }
+@media (max-width:1000px) and (min-width:741px) {
+  .factory-workspace-grid { grid-template-columns:170px minmax(0,1fr) 198px; }
+
+  .model-art { width:96%; }
+  .scene-controls { top:4px; }
+  .workspace-right-detail { margin-top:0; }
+}
+@media (max-width:740px) {
+  .app-shell { padding:0; }
+  .app-frame { min-height:100svh; padding:12px 10px; border-radius:0; display:flex;flex-direction:column;gap:8px; }
+  .app-frame>* { width:100%;box-sizing:border-box; }
+  .app-topbar { margin:0;padding:0;flex-wrap:nowrap; }
+  .app-brand-title { font-size:16px;gap:5px; }
+  .app-brand-title svg { width:18px; }
+  .launch-simulation { font-size:10px;padding:0 8px; }
+  .app-frame > .app-nav { width:100%; margin:0; display:flex; justify-content:space-around;position:static;padding:4px 0;gap:0; }
+  .app-frame > .app-nav .nav-tab-btn { flex:1; gap:3px; }
+  .nav-symbol { width:30px;height:30px; }
+  .factory-switcher-bar { gap:4px; }
+  .site-select-label { display:none; }
+  .factory-pill { padding:6px; }
+  .factory-pill-name { font-size:10px; }
+  .factory-workspace-grid { display:flex;flex-direction:column;gap:10px;min-height:0; }
+  .workspace-center-floor { order:0;height:clamp(320px,90vw,505px); }
+  .workspace-left-rail { order:1;width:100%;margin:0; }
+  .workspace-right-detail { order:2;margin:0; }
+  .model-art { width:min(87%,430px);height:auto;margin:auto; }
+  .floor-render { width:100%;height:auto; }
+  .scene-controls { top:0;right:0; }
+  .pin-switch { bottom:0; min-width:0;padding:7px; font-size:10px; }
+  .workspace-left-rail .equipment-list { display:grid;grid-template-columns:1fr 1fr; }
+  .workspace-right-detail .equipment-detail-panel { display:grid;gap:10px; }
+  .workspace-right-detail .detail-twin-stack { margin:0; }
+  .instruments { grid-template-columns:1fr 1fr;gap:7px; }
+  .instrument-card { padding:10px; }
+  .speed-display { gap:3px; }
+  .temperature-dial { width:78px;height:78px; }
+}
+@media (prefers-reduced-motion:reduce) { .model-art,.machine-pin { transition:none; } }
+

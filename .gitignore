@@ -1,0 +1,33 @@
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+
+# JavaScript and TypeScript dependencies and output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local logs and generated evidence
+*.log
+/artifacts/
+/data/raw/
+/data/private/
+/evaluation/labels/
+/evaluation/private/
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store

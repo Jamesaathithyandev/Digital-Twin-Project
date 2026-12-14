@@ -1,0 +1,305 @@
+/* Dark industrial TwinMonitor cards conforming to CDT charcoal & restrained-teal design */
+
+.twin-monitor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0;
+  background-color: transparent;
+}
+
+.twin-monitor-header {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding-bottom: 0.7rem;
+}
+
+.twin-header-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.twin-header-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.twin-machine-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #5eead4;
+  background-color: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  padding: 0.12rem 0.45rem;
+  border-radius: 5px;
+  font-size: 0.85rem;
+}
+
+.btn-refresh {
+  background-color: #17202c;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  padding: 0.36rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-refresh:hover:not(:disabled) {
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+.btn-refresh:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.twin-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.twin-status-loading {
+  background-color: #0e141c;
+  color: #cbd5e1;
+  border-left: 3px solid #2dd4bf;
+}
+
+.twin-status-error {
+  background-color: rgba(127, 29, 29, 0.24);
+  color: #fca5a5;
+  border-left: 3px solid #ef4444;
+}
+
+.spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid rgba(148, 163, 184, 0.3);
+  border-top-color: #2dd4bf;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.twin-channels-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.85rem;
+}
+
+.channel-card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #151e2a;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 10px;
+  padding: 0.95rem;
+  transition: border-color 0.15s ease;
+}
+
+.channel-card:hover {
+  border-color: rgba(45, 212, 191, 0.4);
+}
+
+.channel-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+
+.channel-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.channel-icon {
+  font-size: 1.05rem;
+}
+
+.channel-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.freshness-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.16rem 0.46rem;
+  border-radius: 9999px;
+}
+
+.freshness--fresh {
+  background-color: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+}
+
+.freshness--stale {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.freshness--awaiting {
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.channel-card-content {
+  margin-bottom: 0.75rem;
+}
+
+.channel-reading-display {
+  margin-bottom: 0.35rem;
+}
+
+.channel-numeric-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #f8fafc;
+  font-feature-settings: 'tnum' on, 'lnum' on;
+}
+
+.channel-numeric-value--unavailable {
+  font-size: 1.05rem;
+  color: #94a3b8;
+  font-weight: 500;
+  font-style: italic;
+}
+
+.channel-unit-label {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.channel-description {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.channel-card-footer {
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  padding-top: 0.6rem;
+}
+
+.channel-metadata-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+
+.metadata-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.metadata-key {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.provenance-tag {
+  background-color: rgba(20, 184, 166, 0.14);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  padding: 0.08rem 0.38rem;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.twin-monitor--compact {
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 0 0;
+  background: transparent;
+}
+.twin-monitor--compact .twin-monitor-header { margin-bottom: 8px; }
+.twin-monitor--compact .twin-header-title { font-size: 1rem; color: #182c26; }
+.twin-monitor--compact .btn-refresh {
+  padding: 5px 8px;
+  border: 1px solid #d7e0da;
+  background: #fff;
+  color: #225e4c;
+  box-shadow: none;
+}
+.twin-monitor--compact .btn-refresh:hover:not(:disabled) { background: #e9f4ef; }
+.twin-monitor--compact .twin-channels-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.twin-monitor--compact .channel-card {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d7e0da;
+  border-radius: 8px;
+  background: #f6f8f5;
+  box-shadow: none;
+}
+.twin-monitor--compact .channel-card-header { display: grid; gap: 3px; margin-bottom: 3px; }
+.twin-monitor--compact .channel-title { font-size: .86rem; }
+.twin-monitor--compact .channel-icon { display: none; }
+.twin-monitor--compact .freshness-badge {
+  justify-self: start;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: .69rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.twin-monitor--compact .channel-numeric-value { font-size: clamp(1.08rem, 2.35vw, 1.7rem); }
+.twin-monitor--compact .channel-numeric-value--unavailable { font-size: .95rem; }
+.twin-monitor--compact .channel-unit-label { font-size: .73rem; }
+.twin-monitor--compact .channel-card-footer { border: 0; padding-top: 4px; margin: 0; }
+.twin-monitor--compact .reading-source summary { font-size: .73rem; }
+.twin-monitor--compact .reading-source p { font-size: .74rem; margin: 3px 0; overflow-wrap: anywhere; }
+.twin-monitor--compact .channel-title, .twin-monitor--compact .channel-numeric-value { color: #182c26; }
+.twin-monitor--compact .channel-unit-label, .twin-monitor--compact .channel-numeric-value--unavailable { color: #50645c; }
+.twin-monitor--compact .freshness--stale { color: #7e4710; background: #fff0d2; border-color: #eed6a3; }
+.twin-monitor--compact .freshness--fresh { color: #225e4c; background: #e4f0e8; }
+.reading-freshness-note { margin: 0 0 10px; color: #70511f; font-size: .81rem; line-height: 1.4; }
+.twin-monitor--compact :is(.twin-header-title, .channel-title, .channel-numeric-value) { color: #edf1fb; }
+.twin-monitor--compact :is(.channel-unit-label, .channel-numeric-value--unavailable) { color: #b0bdd2; }
+.twin-monitor--compact .channel-card { background: #10192c; border-color: #303e58; }
+.twin-monitor--compact .btn-refresh { background: #1b2841; color: #dae4ff; border-color: #445475; }
+.twin-monitor--compact .btn-refresh:hover:not(:disabled) { background: #253756; }
+.twin-monitor--compact .freshness--fresh { color: #c3e6e1; background: #203c42; }
+.twin-monitor--compact .freshness--stale { color: #f9d6a0; background: #352c26; border-color: #655446; }
+.twin-monitor--compact .freshness--awaiting { color: #ced8e9; background: #27354c; }
+.reading-freshness-note { color: #e1c79f; }

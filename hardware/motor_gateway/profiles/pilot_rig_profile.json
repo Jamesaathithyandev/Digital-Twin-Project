@@ -1,0 +1,21 @@
+{
+  "profile_name": "physical-motor-pilot-contract-v1",
+  "profile_version": "1.0.0",
+  "firmware_revision": "gw-fw-v1.0.0",
+  "source_provenance": "physical",
+  "physical_rig_status": "BLOCKED_NO_HARDWARE_OR_LAB_SIGNOFF",
+  "blocking_requirements": [
+    "Physical motor, sensor rig, controller, and protective hardware procurement approval per CDT-DOC-014 §6",
+    "Supervisor pre-energization assembly inspection and independent emergency stop verification (HW-01)",
+    "Physical rest and normal-running sensor calibration tolerances and sign-off (CDT-DOC-014 §5, HW-08)"
+  ],
+  "declared_channels": {
+    "rpm": { "unit": "RPM", "reporting_interval_seconds": 1.0, "stale_limit_seconds": 3.0 },
+    "temperature": { "unit": "°C", "reporting_interval_seconds": 1.0, "stale_limit_seconds": 3.0 },
+    "vibration": { "unit": "m/s²", "reporting_interval_seconds": 1.0, "stale_limit_seconds": 3.0, "aggregation_type": "rms_only" },
+    "current": { "unit": "A", "reporting_interval_seconds": 1.0, "stale_limit_seconds": 3.0 }
+  },
+  "available_features": ["rpm", "temperature", "vibration", "current"],
+  "unavailable_features": ["bearing_spectral_feature"],
+  "clock_basis": "gateway_utc"
+}

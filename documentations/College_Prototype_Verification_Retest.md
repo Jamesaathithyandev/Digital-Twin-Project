@@ -1,0 +1,56 @@
+# Independent college prototype verification · 14 December 2026
+
+The full automated suites passed. A real browser completed the new pump workflow on an isolated PostgreSQL database. Three additional checks revealed ways to display, share or return results for the wrong selection.
+
+## Reproduced issues
+
+| Priority | Reproduction | Observed result | Acceptance check for a fix |
+| --- | --- | --- | --- |
+| High · Sharing target | Confirm two distinct cases in the same organization. Open the second and choose **Prepare sharing preview**. | The reviewed case was `lcase-job-d27a807c2a1f`. The form selected `lcase-job-62ae351c07f7`. Opening the form alone did not publish anything. | Pass the reviewed case identity through navigation and retain the intended version through preview. Exercise at least two cases and verify the selected case, preview and publication. |
+| High · Scenario and evidence disagree | Run overheating for the pump, then select bearing degradation and inspect the page before running again. | The page showed **Bearing degradation (FLT-004)** with **Possible overheating** and the earlier job ID. | On the first render after selection changes, clear the old result or explicitly identify its actual scenario. Cover a previous request completing after the selection changes. |
+| High · Conflicting retries | Complete a normal lathe simulation. Submit an overheating simulation on the same lathe with the same idempotency key. | HTTP 200 returned the normal job with overheating scenario metadata and the original no-fault result. | Persist and compare the original normalized request identity. Identical retries should return the original job and original scenario. Conflicting retries should return an explicit conflict and leave the job untouched. |
+
+Starting points are `web/src/app/App.jsx`, `web/src/features/knowledge_sharing/KnowledgeSharing.jsx`, `web/src/features/simulation_demo/SimulationDemo.jsx`, and `backend/src/digital_twin/features/simulation/role_demo.py`.
+
+## Checks and results
+
+- Ran `python -m unittest discover -s tests -v` with an independently created PostgreSQL database for the suite. **386 passed**. Ran the full frontend suite with `npm --prefix web test` against a fresh seeded API. **44 passed across 13 files**. `npm --prefix web run build` succeeded.
+- In a desktop browser, switched to West Utilities, selected the coolant pump, uploaded a newly generated two-page PDF, inspected the two page locators, saved the draft and approved it for the pump. The Simulation page opened with the selected pump and identified overload and stall as unavailable because it has no current channel.
+- Ran overheating on the pump. The retrieved excerpt contained the unique verification text and the source inspector displayed revision 1.0 and page 1. Both live Qwen roles completed. The exact job opened in Investigations. Confirmed the finding, recorded an outcome, previewed the intended case, and published to the private test audience.
+- Restarted the demo services using the project launcher. Confirmed the same job, genuine Qwen model attribution, approved document citation, review, outcome and published version through the API after restart. Separately stopped the model during a run, verified the three completed evidence roles, restarted and retried. The same investigation reached review with both model roles complete.
+- Exercised the seven lathe scenarios against the actual local model. All reached review. Normal returned no indicated fault. Heat and heavy load both returned possible overheating. Imbalance, bearing and dropout returned insufficient evidence in these runs. Dropout recommended checking reporting times. Stall returned possible motor stall. These results exercise the pipeline and do not establish diagnostic accuracy.
+- Re-ran the evaluation CLI in a temporary directory to preserve the archived results. The frozen substitute-model protocol ran 180 held-out diagnostic comparisons. C scored 47/60, D1 43/60 and D2 51/60. Thermal detection F1 was 0.9744. All 60 loopback latency samples were within 3 seconds, with p95 29.154 ms. The suite also passed the independent-process D1 reproducibility check.
+- Physical rig operation and cloud deployment were outside this local software verification. The normal development database was preserved. The newly created test databases were used only for this run.
+
+### Defect Fixes & Verification Retest Follow-up · 14 December 2026
+
+All three defects reproduced above have fixes implemented, regression tests added (confirming pre-fix failures and post-fix passes), and verified:
+
+1. **Bug 1 ("Prepare sharing preview ->" opens exact reviewed case): FIXED**
+   - `InvestigationReview.jsx`, `App.jsx`, `KnowledgeSharing.jsx`, and `knowledge_exchange/service.py` now carry `{ caseId, version }`, preselect composite `case_id::version`, send exact `version` on `/v1/cases/{id}/publication-previews`, enforce `status == "validated"` when `source_case_version` is specified, and warn cleanly while requiring explicit selection (`""`) if the target case is unavailable.
+   - Verified via `KnowledgeSharing.test.jsx` (`3/3`) and cross-component `App.test.jsx` (`3/3`, handoff from second reviewed case `lcase-job-2 v2.0` -> preview -> publication), plus live API publication of the second case (`lcase-job-bc5630df4c67 v2.0` -> `sc-lcase-job-bc5630df4c67 v1.0`, `private_hold`).
+
+2. **Bug 2 (Clear simulation results on scenario or machine switch): FIXED**
+   - `SimulationDemo.jsx` and `RoleWorkbench.jsx` now render-gate active results strictly to matching `(activeMachineId, scenarioId)`, clear prior run metadata, charts, diagnosis, citations, and job links immediately on scenario, machine, or session switches, show the `"Run this scenario to see results."` (`workbench-idle-state`) prompt, and discard delayed responses from superseded requests via request sequence tokens and `AbortController`.
+   - Verified via `SimulationDemo.test.jsx` (`4/4`), including immediate clearing from `heat` to `bearing` and a deferred-promise test confirming stale `heat` responses resolving after switching never reappear under `bearing`.
+
+3. **Bug 3 (Reject conflicting simulation retries with HTTP 409 & persist request identity): FIXED**
+   - Persisted canonical `simulation_request` (`machine_id`, `scenario`, `requested_run_id`, `seed`, `duration_seconds`, `reporting_interval_seconds`) in `InvestigationJobRequestInputs` (`features/investigations/domain.py`, JSONB `idempotency_requests_json` in `postgres_repository.py`), added `IdempotencyConflictError` mapped to HTTP `409 Conflict` in `features/simulation/api.py` (propagated by `classroom_server.py`), restored the stored original scenario metadata on identical retries (`200`), and preserved `retry_failed` recovery on failed/timed-out jobs.
+   - Verified via `tests/test_simulation_pipeline.py` and `tests/test_postgres_persistence.py` (including across PostgreSQL process restarts and offline-model `retry_failed`), plus live HTTP API + `:18442` bridge checks (`200` on identical `normal` retry -> `409` on conflicting `heat` retry pre- and post-restart).
+
+- **Updated Automated Test & Build Results**:
+  - **Backend suite**: `387` tests passed, `0` failed (`python -m unittest discover -s tests -v`).
+  - **Frontend suite**: `47` tests passed across `13` files (`npx vitest run` against isolated seeded backend via `CDT_TEST_API_URL`) and `npm run build` (`dist/`) succeeded.
+- **Disposable PostgreSQL + Local Qwen Stack & Browser Limitation**:
+  - Executed the workflow against disposable `digital_twin_test` and live local Qwen (`qwen-college` on `:18441`): approved `"Pump Coolant Seal SOP (Live Retest v2)"` (`doc-5d8c816d v1.0`), ran overheating (`run-34291aa478` / `job-bc5630df4c67`) citing and resolving the SOP citation via `/v1/evidence/...`, ran bearing degradation (`run-9d3768a246` / `job-3f0c0a0ce118`), reviewed both cases, published the second case privately (`sc-lcase-job-bc5630df4c67` v`1.0`, `source_case_version="2.0"`, `private_hold`), verified `digital_twin_dev` unchanged (`{'investigation_jobs': 2, 'document_revisions': 1, 'local_cases': 0, 'shared_cases': 0}` before and after), and restarted `:8000` / `:18442` confirming persistence and post-restart `409` conflict rejection.
+  - **Real-browser automation limitation**: Host Chrome remote debugging (`chrome://inspect/#remote-debugging` / `DevToolsActivePort` in `C:\Users\Hp\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`) was unavailable during this run, so the `browser` subagent reported `BLOCKED` and could not click through `http://127.0.0.1:5173/` live; UI flows were exercised via Vitest + live loopback HTTP integration tests (`47/47`), while live Qwen + PostgreSQL persistence and restarts were verified directly via HTTP API.
+
+### Final Chrome verification and sharing handoff correction · 14 December 2026
+
+Ran the real college UI in Chrome 158 using an isolated browser profile, PostgreSQL test database and the installed local Qwen model. The browser path exposed a discrepancy that earlier fixtures missed. Recording an outcome retired case version 1.0 and validated version 2.0, but the explanation still reported the version originally promoted by the reviewer. The sharing form correctly rejected the stale handoff. The explanation now obtains the current validated case from the case-review service, while the immutable review record retains its original version. An assertion added to the existing engineer-review lifecycle test failed before the correction and passed afterward.
+
+- Uploaded a distinctive two-page pump SOP, approved it and opened its page 1 citation from a new overheating investigation. Chrome displayed the exact COPPER-WILLOW passage. The live model selected possible overheating and recommended reviewing cooling and load records.
+- Selecting bearing degradation cleared the preceding overheating result, citation and job link. Switching machines while a real model response was held in the browser network layer also left the new selection in its idle state after release. [Screenshot after switching scenarios](verification/college-browser-scenario-switch.png)
+- Created and reviewed separate overheating and bearing investigations. Recorded an outcome on each. Both shortcuts independently selected the matching case at source version 2.0. Previewing and explicitly approving the second case created private publication version 1.0 referencing source version 2.0. [Private sharing preview](verification/college-browser-sharing-preview.png)
+- Restarted the local services. The browser reopened the second job, its recorded outcome and private publication. The foreign account could not see that publication. The same simulation retry returned HTTP 200 with the original job and scenario, and a conflicting request returned HTTP 409 through both the API and classroom bridge before and after restart.
+- Full backend discovery passed 387 tests, all 47 frontend tests passed across 13 files, and the production web build succeeded. The test used separate databases and did not require changes to the user's regular Chrome settings or development data. This closes the browser verification blocker reported above.

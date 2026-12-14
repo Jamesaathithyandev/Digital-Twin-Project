@@ -1,0 +1,1 @@
+export { InvestigationReview } from './InvestigationReview';

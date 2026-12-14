@@ -1,0 +1,9 @@
+{
+  "sample_count": 60,
+  "environment": "Local loopback HTTP WSGI server on Windows + in-memory app state",
+  "median_ms": 20.084,
+  "p95_ms": 42.051,
+  "max_ms": 49.232,
+  "share_within_3s_target": 1.0,
+  "nfr05_passed": true
+}

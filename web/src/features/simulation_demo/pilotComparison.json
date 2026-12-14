@@ -1,0 +1,21 @@
+{
+  "identicalPools": 60,
+  "modelIsSubstitute": true,
+  "reproducibleFixed": true,
+  "variants": {
+    "C": {
+      "episodes": 60,
+      "correct": 47
+    },
+    "D1": {
+      "episodes": 60,
+      "correct": 43,
+      "archivedInitialCorrect": 45
+    },
+    "D2": {
+      "episodes": 60,
+      "correct": 51
+    }
+  },
+  "pValueAgainstLocal": 0.125
+}

@@ -1,0 +1,91 @@
+/* Workflow surfaces share the factory's neutral metals and lavender controls. */
+.workflow-view { --surface:#2b2c36; --paper:#32333f; --ink:#f1eff8; --quiet:#c4c1d1; --accent:#c2b3ff; color:var(--ink); width:min(100%,1440px); margin-inline:auto; padding-bottom:28px; }
+.workflow-view * { box-sizing:border-box; }
+.workflow-view :is(button,select,input,textarea) { font-family:inherit; }
+.workflow-view :is(button,select,summary) { cursor:pointer; }
+.workflow-view button:disabled { cursor:wait; opacity:.7; }
+.workflow-view :is(button,select,input,textarea):focus-visible { outline:2px solid var(--accent);outline-offset:3px; }
+.workflow-view :is(.demo-header,.inv-asset-bar,.ks-header,.presenter-guide>header) {
+  position:relative; overflow:hidden; margin:0; padding:clamp(18px,3vw,36px); background:#31323e; border:1px solid #ffffff10; border-radius:18px;
+}
+.workflow-view :is(.demo-header h2,.inv-asset-title,.ks-header h2,.presenter-guide h2) { font-size:clamp(24px,2.6vw,40px);font-weight:560;letter-spacing:-.045em;line-height:1.12;margin:0;color:var(--ink); }
+.workflow-view :is(.demo-header p,.inv-asset-sub,.ks-header p,.presenter-guide header p) { font-size:14px; line-height:1.55;color:var(--quiet);margin:7px 0 0; }
+.demo-header { min-height:120px; }
+.demo-header .bench-motor { width:clamp(85px,16vw,175px);height:105px;object-fit:contain; }
+.demo-header>div { flex:1; }
+.workflow-view .demo-grid { grid-template-columns:minmax(0,1.8fr) minmax(230px,1fr); gap:14px; }
+.workflow-view :is(.demo-playback,.demo-explanation,.demo-followup,.role-workbench,.ks-card,.ir-section-card,.guide-layout article) {
+  border-radius:14px;background:var(--surface); border:1px solid #ffffff10; padding:clamp(15px,2vw,24px);color:var(--ink);
+}
+.workflow-view :is(.demo-header p,.demo-explanation p,.demo-followup p,.role-workbench p,.ks-sub,.ir-meta-note,.ir-subtitle) { color:var(--quiet);line-height:1.55; }
+.workflow-view .demo-signals {gap:1px;background:#494854;overflow:hidden;border-radius:9px;border:1px solid #45444e;}
+.workflow-view .demo-measurement { --signal:#c3b5fa; background:#262730;border:0;border-radius:0;padding:14px; }
+.workflow-view .demo-measurement:nth-child(2) {--signal:#f0b396;}
+.workflow-view .demo-measurement:nth-child(3) {--signal:#89c9be;}
+.workflow-view .demo-measurement:nth-child(4) {--signal:#d9ca8c;}
+.workflow-view .demo-measurement p { font-size:clamp(20px,2vw,29px); letter-spacing:-.035em; }
+.workflow-view .demo-trend {max-height:68px;}
+.workflow-view .demo-trend polyline {stroke:var(--signal);}
+.workflow-view .demo-trend circle {fill:var(--signal);}
+.workflow-view :is(.demo-workspace button,.ks-btn-sec,.ir-btn-secondary,.inv-machine-btn,.case-section-nav button,.guide-layout button) { color:var(--ink);background:#3b3b48;border:1px solid #ffffff17;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.35; }
+.workflow-view :is(.demo-control-row select,.ks-form select,.ks-form input,.ir-field input,.ir-field textarea) {background:#24252d;color:var(--ink);padding:9px 11px;border:1px solid #565562;border-radius:8px;font-size:14px;}
+.workflow-view :is(.demo-play,.workbench-run,.ks-btn-prim,.ir-btn-primary,.guide-layout article button) { background:var(--accent); color:#231c37;border:0;border-radius:9px; padding:9px 15px;font-weight:600; }
+.role-workbench>header { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+.role-workbench h3,.guide-layout h3 { margin:0;font-size:22px;letter-spacing:-.035em; }
+.role-workbench p { margin:6px 0; }
+.role-pages,.case-section-nav { display:flex;flex-wrap:wrap;gap:4px;margin:16px 0; }
+.workflow-view :is(.role-pages button,.case-section-nav button) {border-radius:20px; min-height:32px;}
+.workflow-view :is(.role-pages,.case-section-nav,.guide-layout) button[aria-pressed=true],.workflow-view .inv-machine-btn.is-active,.workflow-view .ir-job-tab.is-selected {background:#4a435d;border-color:#9280bd;color:#f1e9ff;}
+.role-output {padding-top:15px;border-top:1px solid #ffffff19;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:18px;}
+.role-output h4 {font-size:16px;margin:0;}
+.role-result {background:#24252d;border-radius:9px;padding:14px;}
+.role-result dl {margin:8px 0 0;}
+.role-result dl>div {display:grid;grid-template-columns:75px 1fr;gap:6px;padding:4px 0;font-size:13px;}
+.role-result dt {color:var(--accent);text-transform:capitalize;}
+.role-result dd {margin:0;}
+.role-result details {margin-top:8px;}
+.role-result summary {color:var(--accent);font-size:13px;}
+.role-result small {color:var(--quiet);}
+.workbench-error {color:#ffbeb6!important;}
+.workflow-view .demo-rule {background:#353440;color:#ece8f5;}
+.workflow-view :is(.demo-results>div,.ir-list-item,.ks-pub-item) {background:#282932;border:1px solid #ffffff12;border-radius:9px;}
+.workflow-view .investigations-view-wrap,.workflow-view .knowledge-sharing {display:grid; gap:14px;}
+.workflow-view :is(.knowledge-sharing,.investigation-review) {background:transparent;border:0;padding:0;}
+.workflow-view .inv-asset-bar {display:grid;gap:16px;}
+.workflow-view .inv-machine-pills {display:flex;flex-wrap:wrap;}
+.workflow-view .ir-header {padding:8px 0;border:0;}
+.workflow-view .ir-grid {display:block;}
+.workflow-view .ir-panel[hidden] {display:none;}
+.workflow-view .ir-panel {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(245px,1fr);gap:12px;align-items:start;}
+.ir-panel>[data-testid=ir-original-finding] {grid-row:span 4;}
+.ir-panel>[data-testid=ir-review-form] {grid-row:span 2;}
+.workflow-view .ir-leading-cause {font-size:20px;line-height:1.35;letter-spacing:-.02em;}
+.workflow-view .ir-citation-chip {background:#393543;color:#decffb;border-color:#675e7a;}
+.workflow-view .ir-job-tab {border-radius:8px;background:#2e2f39;border-color:#464652;}
+.workflow-view .ir-grid code,.ks-pub-item code,.ks-preview-box {overflow-wrap:anywhere;}
+.workflow-view .ir-fieldset {border-color:#4e4c58;}
+.workflow-view .ks-grid {grid-template-columns:minmax(260px,.82fr) minmax(0,1.18fr);}
+.workflow-view .ks-card h3 {font-size:19px;letter-spacing:-.03em;}
+.ks-card h3>span {color:var(--quiet);font-weight:400;margin-left:4px;}
+.workflow-view .ks-preview-box {background:#33313c;border-color:#716885;}
+.workflow-view .ks-form {gap:8px;}
+.workflow-view .ks-form button {align-self:start;margin-top:7px;}
+.presenter-guide {display:grid;gap:14px;}
+.guide-layout {display:grid;grid-template-columns:minmax(160px,230px) minmax(0,1fr);gap:14px;}
+.guide-layout nav {display:flex;flex-direction:column;align-items:stretch;gap:6px;}
+.guide-layout nav button {text-align:left;}
+.guide-layout dl {margin:15px 0;}
+.guide-layout dl>div {display:grid;grid-template-columns:minmax(100px,180px) 1fr;gap:12px;padding:12px 0;border-top:1px solid #ffffff16;}
+.guide-layout dt {font-weight:600;}
+.guide-layout dd {margin:0;color:var(--quiet);line-height:1.5;}
+@media(max-width:800px){
+  .workflow-view :is(.demo-grid,.ir-panel,.ks-grid,.guide-layout,.role-output) {grid-template-columns:minmax(0,1fr);}
+  .guide-layout nav {flex-direction:row;flex-wrap:wrap;}
+  .guide-layout dl>div {display:block;}.guide-layout dd {margin-top:5px;}
+  .demo-header .bench-motor {height:72px;}
+  .role-workbench>header {align-items:start;flex-wrap:wrap;}
+  .workflow-view .demo-control-row {gap:5px;}
+  .workflow-view .ir-list-item,.workflow-view .ks-card {min-width:0;}
+  .app-frame>.app-nav .nav-tab-btn {min-width:0;}
+}
+

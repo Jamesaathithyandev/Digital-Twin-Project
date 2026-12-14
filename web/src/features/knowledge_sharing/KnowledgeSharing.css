@@ -1,0 +1,182 @@
+.knowledge-sharing {
+  padding: 1.25rem;
+  background-color: #111822;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  color: #f1f5f9;
+}
+
+.ks-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding-bottom: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.ks-header h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #f8fafc;
+}
+
+.ks-sub {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.82rem;
+  color: #94a3b8;
+}
+
+.ks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.15rem;
+}
+
+.ks-card {
+  padding: 1rem;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  background-color: #0e141c;
+}
+
+.ks-card h3 {
+  margin: 0 0 0.75rem 0;
+  font-size: 0.96rem;
+  color: #f8fafc;
+}
+
+.ks-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.ks-form label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+.ks-form input,
+.ks-form select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 6px;
+  background-color: #090d12;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.ks-preview-box {
+  margin-top: 0.9rem;
+  padding: 0.85rem;
+  background-color: #141d29;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 8px;
+  font-size: 0.84rem;
+  color: #e2e8f0;
+}
+
+.ks-pub-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ks-pub-item {
+  padding: 0.75rem;
+  background-color: #141c27;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  font-size: 0.84rem;
+  color: #e2e8f0;
+}
+
+.ks-pub-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+
+.ks-status {
+  font-size: 0.7rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.ks-status-published {
+  background-color: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+}
+
+.ks-status-withdrawn,
+.ks-status-superseded {
+  background-color: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.38);
+}
+
+.ks-alert {
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  margin-bottom: 0.9rem;
+  font-size: 0.84rem;
+}
+
+.ks-alert-err {
+  background-color: rgba(127, 29, 29, 0.24);
+  color: #fca5a5;
+  border-left: 3px solid #ef4444;
+}
+
+.ks-alert-success {
+  background-color: rgba(20, 184, 166, 0.16);
+  color: #99f6e4;
+  border-left: 3px solid #14b8a6;
+}
+
+.ks-alert-info {
+  background-color: rgba(56, 189, 248, 0.15);
+  color: #bae6fd;
+  border-left: 3px solid #38bdf8;
+}
+
+.ks-btn-prim {
+  background-color: rgba(20, 184, 166, 0.22);
+  color: #5eead4;
+  border: 1px solid #2dd4bf;
+  padding: 0.48rem 0.85rem;
+  border-radius: 7px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ks-btn-sec {
+  background-color: #17202c;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  padding: 0.42rem 0.8rem;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.ks-btn-warn {
+  margin-top: 0.4rem;
+  background-color: rgba(127, 29, 29, 0.3);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}

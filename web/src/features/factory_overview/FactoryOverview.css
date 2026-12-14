@@ -1,0 +1,355 @@
+.factory-overview-container {
+  display: grid;
+  gap: 18px;
+}
+
+.factory-switcher-bar,
+.factory-overview-error,
+.factory-overview-empty,
+.equipment-list-panel,
+.equipment-detail-panel {
+  padding: 18px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+}
+
+.factory-switcher-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.switcher-title, .panel-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.switcher-summary, .detail-location-line, .detail-context,
+.eq-row-meta, .detail-illustrative-box p, .equipment-disclosure p {
+  color: var(--ui-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.switcher-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.factory-pill {
+  display: grid;
+  gap: 3px;
+  padding: 8px 13px;
+  background: #fff;
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.factory-pill-name { font-weight: 650; }
+.factory-pill-meta { font-size: .75rem; color: var(--ui-muted); }
+.factory-pill.is-active, .equipment-row-btn.is-selected {
+  border-color: #479283;
+  background: #e9f4ef;
+}
+
+.factory-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(302px, 1fr);
+  grid-template-areas: 'floor detail' 'list detail';
+  gap: 18px;
+  align-items: start;
+}
+
+.workspace-left-rail { grid-area: list; min-width: 0; }
+.workspace-center-floor { grid-area: floor; min-width: 0; }
+.workspace-right-detail { grid-area: detail; min-width: 0; scroll-margin-top: 12px; }
+.panel-head-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.panel-count-badge { color: var(--ui-muted); font-size: .875rem; }
+
+.equipment-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 194px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipment-row-btn {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ui-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.eq-row-top { display: flex; flex-direction: column; gap: 4px; }
+.eq-row-name { font-weight: 650; }
+.eq-status-chip { font-size: .78rem; color: var(--ui-muted); }
+.chip-stale { color: #875018; }
+.chip-fault { color: #a1282e; }
+.chip-connected { color: #276451; }
+.eq-row-meta { display: flex; flex-wrap: wrap; gap: 0 5px; font-size: .76rem; }
+
+.factory-pill:hover, .equipment-row-btn:hover { border-color: #479283; }
+.factory-overview-error { border-color: #c38b85; }
+.factory-overview-error h2, .factory-overview-empty h2 { margin: 0; font-size: 1.1rem; }
+.factory-overview-error p, .factory-overview-empty p, .detail-empty-state p { margin: 6px 0 0; }
+.panel-empty, .detail-empty-state { color: var(--ui-muted); }
+
+.detail-header {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.detail-eyebrow-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.detail-type-pill, .detail-conn-pill { color: var(--ui-muted); font-size: .78rem; }
+.detail-conn-pill::before { content: '·'; margin-right: 8px; }
+.detail-asset-name { margin: 0; font-size: clamp(1.25rem, 2.1vw, 1.7rem); line-height: 1.2; letter-spacing: -.025em; }
+.detail-location-line, .detail-context { margin: 6px 0 0; }
+.detail-jump-btn {
+  justify-self: start;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: #235d4c;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detail-jump-btn:hover { background: #184636; }
+.detail-illustrative-box { padding: 16px 0 0; }
+.detail-illustrative-box h4 { font-size: 1rem; margin: 0; }
+.detail-illustrative-box p { margin-bottom: 0; }
+
+.equipment-disclosure, .unsupported-signals-card {
+  margin-top: 12px;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 10px;
+}
+
+.equipment-disclosure summary,
+.unsupported-signals-card summary,
+.reading-source summary {
+  cursor: pointer;
+  font-size: .875rem;
+  color: #225e4c;
+  width: fit-content;
+}
+
+.unsupported-list { list-style: none; padding: 0; }
+.unsupported-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: .83rem; }
+.unsupported-tag { color: var(--ui-muted); }
+.equipment-disclosure .telemetry-history-card { margin-top: 12px; }
+
+@media (max-width: 740px) {
+  .factory-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'floor' 'detail' 'list';
+  }
+  .factory-switcher-bar, .equipment-detail-panel, .equipment-list-panel { padding: 14px; }
+  .switcher-pills { width: 100%; }
+  .factory-pill { flex: 1 1 154px; }
+}
+
+@media (forced-colors: active) {
+  .factory-pill.is-active, .equipment-row-btn.is-selected { border: 2px solid Highlight; }
+}
+.equipment-disclosure .history-card { margin-top: 10px; }
+.detail-context { margin-top: 9px; }
+.factory-pill, .equipment-row-btn { background: #18243a; }
+.factory-pill:hover, .equipment-row-btn:hover { border-color: #879fdc; }
+.factory-pill.is-active, .equipment-row-btn.is-selected {
+  border-color: #91abf1;
+  background: #233454;
+}
+.factory-workspace-grid {
+  grid-template-columns: minmax(0, 2.1fr) minmax(278px, 1fr);
+}
+.chip-connected { color: #b5d7e8; }
+.chip-stale { color: #f3cd91; }
+.chip-fault { color: #ffc0cb; }
+.detail-jump-btn { background: #abc1fc; color: #172442; }
+.detail-jump-btn:hover { background: #c5d3ff; }
+.equipment-disclosure summary, .unsupported-signals-card summary, .reading-source summary { color: #b6caff; }
+
+.machine-focus { width: min(100%, 800px); margin-inline: auto; }
+.machine-back {
+  display: block;
+  margin-bottom: 12px;
+  padding: 8px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-line);
+  color: #dce6ff;
+  background: #1b2841;
+  cursor: pointer;
+}
+
+@media (max-width: 740px) {
+  .factory-workspace-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* A single factory workspace: site controls, plan, instrument rail and equipment dock. */
+.factory-overview-container {
+  --workspace-edge: #34425d;
+  gap: 0;
+  overflow: hidden;
+  background: #10192a;
+  border: 1px solid var(--workspace-edge);
+  border-radius: 11px;
+}
+.factory-switcher-bar {
+  padding: 10px 15px;
+  border: 0;
+  border-bottom: 1px solid var(--workspace-edge);
+  border-radius: 0;
+  background: #151f33;
+}
+.switcher-title { font-size: .92rem; }
+.switcher-summary { font-size: .76rem; }
+.factory-pill { padding: 6px 10px; border-radius: 4px; }
+.factory-pill.is-active { box-shadow: inset 0 -2px #a3b8ff; }
+.factory-workspace-grid {
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(264px, 28%);
+  grid-template-areas: 'floor detail' 'list list';
+  align-items: stretch;
+}
+.workspace-right-detail {
+  border-left: 1px solid var(--workspace-edge);
+  background: #111b2e;
+}
+.workspace-right-detail .equipment-detail-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.workspace-right-detail .detail-asset-name { font-size: 1.25rem; }
+.workspace-right-detail .detail-header { padding-bottom: 12px; }
+.workspace-right-detail .twin-monitor--compact .channel-card {
+  border-radius: 0;
+  background: transparent;
+  border-width: 0 0 1px;
+  padding: 8px 0;
+}
+.workspace-right-detail .twin-monitor--compact .twin-channels-grid {
+  gap: 0 11px;
+}
+.workspace-left-rail {
+  border-top: 1px solid var(--workspace-edge);
+}
+.workspace-left-rail .equipment-list-panel {
+  background: #151f33;
+  border: 0;
+  border-radius: 0;
+  padding: 11px 15px 13px;
+}
+.workspace-left-rail .equipment-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.workspace-left-rail .equipment-row-btn {
+  min-height: 69px;
+  padding: 8px 9px;
+  border-radius: 4px;
+}
+.workspace-left-rail .eq-row-name { font-size: .8rem; }
+.workspace-left-rail .eq-row-meta { display: none; }
+.machine-focus { max-width: 760px; }
+.machine-focus .detail-asset-name { font-size: 1.75rem; }
+.machine-focus .equipment-detail-panel {
+  border-top: 3px solid #93aafa;
+  padding: clamp(16px, 3vw, 28px);
+}
+@media (max-width: 740px) {
+  .factory-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'floor' 'detail' 'list';
+  }
+  .workspace-right-detail { border-left: 0; border-top: 1px solid var(--workspace-edge); }
+  .workspace-left-rail .equipment-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.workspace-right-detail :is(.equipment-disclosure, .unsupported-signals-card) { display: none; }
+.workspace-right-detail .detail-context { font-size: .79rem; }
+.workspace-right-detail .detail-jump-btn { padding: 6px 10px; font-size: .82rem; }
+.workspace-right-detail .twin-monitor--compact .twin-monitor-header { margin-bottom: 0; padding-bottom: 4px; }
+.workspace-right-detail .twin-monitor--compact .channel-reading-display { margin: 0; }
+.workspace-right-detail .twin-monitor--compact .channel-card-content { padding: 0; }
+.workspace-right-detail .twin-monitor--compact .reading-freshness-note { margin: 6px 0 0; font-size: .75rem; }
+/* The plan floats between controls and a measuring instrument, with room around each. */
+.factory-overview-container {
+  --workspace-edge: #393d5b;
+  border-color: var(--workspace-edge);
+  border-radius: 17px;
+  background: radial-gradient(ellipse at 52% 55%, #393e5e 0%, #292d48 45%, #1b1f34 80%);
+  padding: 8px 13px 14px;
+}
+.factory-switcher-bar {
+  background: transparent;
+  border: 0;
+  padding: 6px 1px 11px;
+}
+.factory-pill { border-radius: 8px; background: #252a44; }
+.factory-pill.is-active { background: #343653; border-color: #a294e8; box-shadow: none; }
+.factory-workspace-grid {
+  grid-template-columns: minmax(0, 1fr) 244px;
+  grid-template-areas: 'floor detail' 'list detail';
+  align-items: start;
+  gap: 12px;
+}
+.workspace-right-detail, .workspace-left-rail { border: 0; background: transparent; }
+.workspace-right-detail .equipment-detail-panel,
+.workspace-left-rail .equipment-list-panel {
+  background: #22263b;
+  border: 1px solid #484d6b;
+  border-radius: 12px;
+}
+.workspace-right-detail .equipment-detail-panel { padding: 12px; }
+.workspace-right-detail .detail-header { border-color: #484d6b; }
+.workspace-left-rail .equipment-list-panel { padding: 11px; }
+.workspace-left-rail .equipment-row-btn { background: #2a2e47; border-radius: 6px; }
+.workspace-left-rail .equipment-row-btn.is-selected { background: #3a3a59; border-color: #b5a5fa; }
+.detail-jump-btn { background: #b7abff; color: #1b1634; }
+
+.factory-workspace-grid .factory-floor-shell { min-height: 0; background: transparent; }
+.factory-workspace-grid .floor-hud-top, .factory-workspace-grid .floor-legend { background: transparent; }
+.factory-workspace-grid .floor-hud-top { padding: 5px 0 0; }
+.factory-workspace-grid .floor-legend { border: 0; padding: 3px 0 0; }
+.factory-workspace-grid .floor-svg { aspect-ratio: 960 / 570; }
+.floor-ctrl-btn { background: #2b304a; border-color: #555b7d; }
+
+@media (min-width: 1190px) {
+  .factory-workspace-grid {
+    grid-template-columns: 194px minmax(0, 1fr) 248px;
+    grid-template-areas: 'list floor detail';
+    min-height: calc(100vh - 170px);
+  }
+  .workspace-left-rail { margin-top: 51px; }
+  .workspace-left-rail .equipment-list { grid-template-columns: minmax(0, 1fr); }
+  .workspace-right-detail { margin-top: 6px; }
+  .factory-workspace-grid .floor-svg { aspect-ratio: 960 / 760; }
+  .factory-workspace-grid .floor-viewport { align-items: center; }
+}
+@media (max-width: 740px) {
+  .factory-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'floor' 'detail' 'list';
+  }
+}

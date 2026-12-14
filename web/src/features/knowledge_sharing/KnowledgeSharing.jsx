@@ -49,6 +49,7 @@ function resolveCaseSelection(casesList, targetId, targetVersion, currentKey = '
 export function KnowledgeSharing({
   sessionToken,
   apiBaseUrl = '',
+  selectedMachineId = '',
   refreshSignal = 0,
   initialCaseId = null,
   initialCaseVersion = null,
@@ -58,6 +59,7 @@ export function KnowledgeSharing({
     sessionToken: null,
     localCases: [],
     publications: [],
+    examples: null,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -74,6 +76,7 @@ export function KnowledgeSharing({
   const isMatch = loaded.sessionToken === cleanToken;
   const localCases = isMatch ? loaded.localCases : [];
   const publications = isMatch ? loaded.publications : [];
+  const exchangeExamples = isMatch ? loaded.examples : null;
   const selectedCaseObj =
     localCases.find((c) => makeCaseKey(c.case_id, c.version) === selectedCaseId) || null;
 
@@ -94,7 +97,7 @@ export function KnowledgeSharing({
     const reqId = ++reqRef.current;
     const controller = new AbortController();
 
-    setLoaded({ sessionToken: null, localCases: [], publications: [] });
+    setLoaded({ sessionToken: null, localCases: [], publications: [], examples: null });
     setPreview(null);
     setSelectedCaseId('');
     setFeedback({ type: null, message: null });
@@ -108,7 +111,7 @@ export function KnowledgeSharing({
     setLoading(true);
     const loadAll = async () => {
       try {
-        const [resLocal, resPubs] = await Promise.all([
+        const reqs = [
           safeFetch(`${apiBaseUrl}/v1/local-cases`, {
             method: 'GET',
             headers: authHeaders(cleanToken),
@@ -119,14 +122,31 @@ export function KnowledgeSharing({
             headers: authHeaders(cleanToken),
             signal: controller.signal,
           }),
-        ]);
+        ];
+        if (selectedMachineId) {
+          reqs.push(
+            safeFetch(
+              `${apiBaseUrl}/v1/exchange/examples?machine_id=${encodeURIComponent(selectedMachineId)}`,
+              {
+                method: 'GET',
+                headers: authHeaders(cleanToken),
+                signal: controller.signal,
+              }
+            ).catch(() => null)
+          );
+        }
+        const [resLocal, resPubs, resEx] = await Promise.all(reqs);
         if (reqRef.current !== reqId) return;
         if (!resLocal.ok || !resPubs.ok) {
           setError('Exchange portal unavailable or authentication denied');
           setLoading(false);
           return;
         }
-        const [dLocal, dPubs] = await Promise.all([resLocal.json(), resPubs.json()]);
+        const [dLocal, dPubs, dEx] = await Promise.all([
+          resLocal.json(),
+          resPubs.json(),
+          resEx && resEx.ok ? resEx.json().catch(() => null) : Promise.resolve(null),
+        ]);
         if (reqRef.current !== reqId) return;
         const casesList = Array.isArray(dLocal.local_cases) ? dLocal.local_cases : [];
         const pubsList = Array.isArray(dPubs.publications) ? dPubs.publications : [];
@@ -134,6 +154,7 @@ export function KnowledgeSharing({
           sessionToken: cleanToken,
           localCases: casesList,
           publications: pubsList,
+          examples: dEx,
         });
         const resolved = resolveCaseSelection(casesList, initialCaseId, initialCaseVersion);
         setSelectedCaseId(resolved.key);
@@ -154,7 +175,7 @@ export function KnowledgeSharing({
     };
     loadAll();
     return () => controller.abort();
-  }, [cleanToken, apiBaseUrl, nonce, refreshSignal]);
+  }, [cleanToken, apiBaseUrl, nonce, refreshSignal, selectedMachineId]);
 
   const handleGeneratePreview = async (e) => {
     e.preventDefault();
@@ -406,6 +427,65 @@ export function KnowledgeSharing({
                         Withdraw version
                       </button>
                     )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!loading && exchangeExamples && (
+        <div
+          className="ks-grid"
+          style={{ marginTop: 14 }}
+          data-testid="ks-compatibility-comparison"
+        >
+          <div className="ks-card" data-testid="ks-helped-examples">
+            <h3>
+              Compatible Precedents · {exchangeExamples.machine_name}{' '}
+              <span>{exchangeExamples.helped_examples?.length || 0}</span>
+            </h3>
+            <p className="ks-sub">
+              Shared partner cases whose asset type and measurements match this machine cleanly:
+            </p>
+            {(exchangeExamples.helped_examples || []).length === 0 ? (
+              <p className="ks-sub">No compatible external precedents admitted for this asset yet.</p>
+            ) : (
+              <ul className="ks-pub-list">
+                {exchangeExamples.helped_examples.map((ex) => (
+                  <li key={`${ex.case_id}:${ex.version}`} className="ks-pub-item">
+                    <div className="ks-pub-head">
+                      <strong>{ex.confirmed_cause?.replaceAll('_', ' ')} ({ex.source_alias})</strong>
+                      <span className="ks-status ks-status-published">Admitted</span>
+                    </div>
+                    <p>{ex.plain_reason}</p>
+                    {ex.action && <p className="ks-sub">Prior intervention: {ex.action} → {ex.outcome_summary}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="ks-card" data-testid="ks-withheld-examples">
+            <h3>
+              Withheld to Prevent Misdiagnosis{' '}
+              <span>{exchangeExamples.withheld_examples?.length || 0}</span>
+            </h3>
+            <p className="ks-sub">
+              Near-match shared cases automatically withheld because this machine lacks required signals:
+            </p>
+            {(exchangeExamples.withheld_examples || []).length === 0 ? (
+              <p className="ks-sub">No shared candidates withheld for this asset.</p>
+            ) : (
+              <ul className="ks-pub-list">
+                {exchangeExamples.withheld_examples.map((ex) => (
+                  <li key={`${ex.case_id}:${ex.version}`} className="ks-pub-item">
+                    <div className="ks-pub-head">
+                      <strong>{ex.confirmed_cause?.replaceAll('_', ' ')} ({ex.source_alias})</strong>
+                      <span className="ks-status ks-status-withdrawn">Withheld</span>
+                    </div>
+                    <p>{ex.plain_reason}</p>
                   </li>
                 ))}
               </ul>

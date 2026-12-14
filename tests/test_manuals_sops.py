@@ -436,6 +436,238 @@ class TestManualsAndSops(unittest.TestCase):
             0,
         )
 
+    def test_four_doc_types_retrieval_reasons_distractor_and_machine_scoped_citations(self) -> None:
+        """All 4 doc types work; irrelevant distractors and wrong-machine citations are blocked; historical refs persist across revisions."""
+        # 1. Create and approve all 4 document types for Pump (manual, sop, incident_report, maintenance_log)
+        created_revs = []
+        for idx, (stype, heading, text) in enumerate(
+            [
+                ("manual", "Pump Manual Ch.3", "Centrifugal coolant pump discharge pressure and temperature limits."),
+                (
+                    "sop",
+                    "Impeller Seal Strainer SOP",
+                    "When m-pump temperature spikes above 80 C, flush the impeller seal strainer and verify coolant bypass.",
+                ),
+                (
+                    "incident_report",
+                    "INC-2026-04 Pump Overheating",
+                    "Overheating resolved after clearing impeller seal strainer obstruction.",
+                ),
+                (
+                    "maintenance_log",
+                    "Monthly Pump Lubrication Log",
+                    "Recorded nominal bearing vibration 2.4 m/s^2 during October preventive maintenance.",
+                ),
+            ],
+            1,
+        ):
+            r = self.http.handle(
+                "POST",
+                "/v1/manuals",
+                headers=self._headers(self.tok_admin),
+                body=json.dumps(
+                    {
+                        "title": f"Pump {stype} #{idx}",
+                        "source_type": stype,
+                        "applicable_machine_ids": ["m-pump"],
+                        "sections": [
+                            {
+                                "heading": heading,
+                                "section_locator": f"Sec {idx}.1",
+                                "text": text,
+                                "channel_tags": ["temperature"] if stype != "maintenance_log" else ["vibration"],
+                            }
+                        ],
+                    }
+                ).encode("utf-8"),
+            )
+            self.assertEqual(r.status_code, 201, r.text)
+            rev = r.json()["manual"]
+            self.assertEqual(rev["source_type"], stype)
+            r_app = self.http.handle(
+                "POST",
+                f"/v1/manuals/revisions/{rev['revision_id']}/approve",
+                headers=self._headers(self.tok_admin),
+            )
+            self.assertEqual(r_app.status_code, 200)
+            created_revs.append(rev)
+
+        # Filter listing by source_type=incident_report
+        r_filter = self.http.handle(
+            "GET",
+            "/v1/manuals?machine_id=m-pump&source_type=incident_report",
+            headers=self._headers(self.tok_viewer),
+        )
+        self.assertEqual(r_filter.status_code, 200)
+        self.assertEqual(len(r_filter.json()["manuals"]), 1)
+        self.assertEqual(r_filter.json()["manuals"][0]["source_type_label"], "Historical Incident Report")
+
+        # 2. Approved irrelevant passage with similar generic wording ("pump", "motor", "housing", "flush", "log")
+        r_dist = self.http.handle(
+            "POST",
+            "/v1/manuals",
+            headers=self._headers(self.tok_admin),
+            body=json.dumps(
+                {
+                    "title": "Cafeteria & Floor Drain Ambient Check Log",
+                    "source_type": "maintenance_log",
+                    "applicable_machine_ids": ["m-pump"],
+                    "sections": [
+                        {
+                            "heading": "Weekly Floor Drain Flush Note",
+                            "section_locator": "Log §9",
+                            "text": "Flush floor drain weekly in pump corridor housing; record ambient room status in maintenance log.",
+                            "channel_tags": ["vibration"],
+                        }
+                    ],
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(r_dist.status_code, 201)
+        dist_rev = r_dist.json()["manual"]
+        self.http.handle(
+            "POST",
+            f"/v1/manuals/revisions/{dist_rev['revision_id']}/approve",
+            headers=self._headers(self.tok_admin),
+        )
+
+        # 3. Relevant-looking document assigned exclusively to ANOTHER machine (m-lathe)
+        r_other = self.http.handle(
+            "POST",
+            "/v1/manuals",
+            headers=self._headers(self.tok_admin),
+            body=json.dumps(
+                {
+                    "title": "Lathe Only Impeller Thermal SOP",
+                    "source_type": "sop",
+                    "applicable_machine_ids": ["m-lathe"],
+                    "sections": [
+                        {
+                            "heading": "Lathe Strainer Flush",
+                            "section_locator": "§8.4",
+                            "text": "Flush impeller seal strainer immediately on overheating above 80 C.",
+                            "channel_tags": ["temperature"],
+                        }
+                    ],
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(r_other.status_code, 201)
+        other_rev = r_other.json()["manual"]
+        self.http.handle(
+            "POST",
+            f"/v1/manuals/revisions/{other_rev['revision_id']}/approve",
+            headers=self._headers(self.tok_admin),
+        )
+
+        # Search for m-pump overheating -> distinctive SOP/incident retrieved with retrieval_reason; distractor & other-machine excluded!
+        search_res = self.app.search_local_knowledge(
+            machine_id="m-pump",
+            symptoms=("overheating", "impeller", "strainer", "bypass"),
+            observed_channels=("temperature",),
+            session_token=self.tok_viewer,
+        )
+        retrieved_titles = {p.document_title for p in search_res.passages}
+        self.assertIn("Pump sop #2", retrieved_titles)
+        self.assertNotIn("Cafeteria & Floor Drain Ambient Check Log", retrieved_titles)
+        self.assertNotIn("Lathe Only Impeller Thermal SOP", retrieved_titles)
+        top_pas = next(p for p in search_res.passages if p.document_title == "Pump sop #2")
+        self.assertTrue(top_pas.retrieval_reason)
+        self.assertIn("Scoped to m-pump", top_pas.retrieval_reason)
+
+        # 4. Machine-scoped citation endpoint denies Lathe SOP when inspected for m-pump, allows own SOP
+        lathe_ev = f"doc:{other_rev['revision_id']}:{other_rev['passages'][0]['passage_id']}"
+        pump_ev = top_pas.evidence_id
+        r_cit_denied = self.http.handle(
+            "GET",
+            f"/v1/evidence/{lathe_ev}?machine_id=m-pump",
+            headers=self._headers(self.tok_viewer),
+        )
+        self.assertEqual(r_cit_denied.status_code, 404)
+        r_cit_ok = self.http.handle(
+            "GET",
+            f"/v1/evidence/{pump_ev}?machine_id=m-pump",
+            headers=self._headers(self.tok_viewer),
+        )
+        self.assertEqual(r_cit_ok.status_code, 200)
+        self.assertEqual(r_cit_ok.json()["version"], "1.0")
+
+        # 5. Run simulation citing v1.0, revise SOP to v2.0, confirm historical investigation keeps v1.0 evidence!
+        self.app.bind_source(
+            "src-pump",
+            "m-pump",
+            source_type="simulated",
+            permitted_channels=("temperature", "rpm", "vibration"),
+            credential="cred-pump",
+            session_token=self.tok_admin,
+        )
+        self.app.ingest_reading(
+            event_id="evt-p-live",
+            source_id="src-pump",
+            channel="temperature",
+            value=66.0,
+            unit="°C",
+            observed_at="2026-12-14T08:59:58Z",
+            credential="cred-pump",
+        )
+        def stub_model(task, ledger, options, refs):
+            manual_key = next((k for k in ledger if k.startswith("manual_")), None)
+            if "possible overheating" in [o.lower() for o in options]:
+                choice = next(o for o in options if "overheating" in o.lower())
+            else:
+                choice = options[0]
+            return {
+                "choice": choice,
+                "evidence": manual_key or "thermal_check",
+                "purpose": "Inspect cooling & impeller strainer",
+            }
+
+        sim_res = self.app.run_machine_simulation(
+            machine_id="m-pump",
+            scenario="heat",
+            session_token=self.tok_admin,
+            idempotency_key="sop-rev-preserve-1",
+            model_fn=stub_model,
+        )
+        job_id = sim_res["job_id"]
+        expl_before = self.app.get_investigation_explanation(job_id, session_token=self.tok_viewer)
+        doc_entries_before = [
+            e for e in expl_before["original_finding"]["evidence_ledger"] if e["source_type"] == "document_passage"
+        ]
+        self.assertTrue(any(e["version"] == "1.0" for e in doc_entries_before))
+
+        # Revise Pump SOP to v2.0 and approve (retires v1.0)
+        r_v2 = self.http.handle(
+            "POST",
+            f"/v1/manuals/revisions/{created_revs[1]['revision_id']}/new-revision",
+            headers=self._headers(self.tok_admin),
+            body=json.dumps(
+                {
+                    "revision": "2.0",
+                    "sections": [
+                        {
+                            "heading": "Updated v2 Impeller Strainer Check",
+                            "section_locator": "Sec 2.2",
+                            "text": "Revised v2 text: verify impeller differential pressure before flushing.",
+                            "channel_tags": ["temperature"],
+                        }
+                    ],
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(r_v2.status_code, 201)
+        rev2_id = r_v2.json()["manual"]["revision_id"]
+        self.http.handle(
+            "POST",
+            f"/v1/manuals/revisions/{rev2_id}/approve",
+            headers=self._headers(self.tok_admin),
+        )
+        expl_after = self.app.get_investigation_explanation(job_id, session_token=self.tok_viewer)
+        doc_entries_after = [
+            e for e in expl_after["original_finding"]["evidence_ledger"] if e["source_type"] == "document_passage"
+        ]
+        self.assertEqual(doc_entries_after, doc_entries_before)
+
 
 if __name__ == "__main__":
     unittest.main()

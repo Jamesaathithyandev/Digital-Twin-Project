@@ -132,6 +132,16 @@ describe('ManualsPage workflow and permissions', () => {
       expect(screen.getByTestId('status-rev-pump-2')).toHaveTextContent('DRAFT');
       expect(screen.getByTestId('manual-rev-rev-pump-2')).toHaveTextContent('v2.0');
     });
+
+    // Document type filter tabs cover all 4 knowledge library types cleanly
+    expect(screen.getByTestId('filter-doc-manual')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-doc-sop')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-doc-incident_report')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-doc-maintenance_log')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('filter-doc-incident_report'));
+    expect(screen.queryByTestId('manual-rev-rev-pump-1')).toBeNull();
+    fireEvent.click(screen.getByTestId('filter-doc-sop'));
+    expect(screen.getByTestId('manual-rev-rev-pump-1')).toBeInTheDocument();
   });
 
   it('displays clear extraction error on image-only PDF and read-only badge for viewer account', async () => {

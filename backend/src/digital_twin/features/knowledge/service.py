@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from digital_twin.features.knowledge.domain import (
+    DOCUMENT_TYPE_LABELS,
     DocumentPassage,
     DocumentRevision,
     IndexRevision,
@@ -21,6 +22,7 @@ from digital_twin.features.knowledge.domain import (
     RetrievalQuery,
     RetrievedLocalCase,
     RetrievedPassage,
+    validate_document_source_type,
 )
 from digital_twin.features.knowledge.repository import TestOnlyInMemoryKnowledgeRepository
 
@@ -36,8 +38,50 @@ _TERM_SYNONYMS: Dict[str, Tuple[str, ...]] = {
     "imbalance": ("rotor", "vibration", "unbalance"),
     "stall": ("rpm", "zero", "locked", "rotor", "speed"),
     "rpm": ("speed", "rotational", "velocity"),
-    "malfunction": ("sensor", "dropout", "stale", "implausible", "fault"),
+    "pressure": ("bar", "kpa", "manifold", "discharge", "psi", "drop", "compressor", "leak"),
+    "malfunction": ("sensor", "dropout", "stale", "implausible", "fault", "clipped", "quality"),
+    "sensor_fault": ("sensor", "malfunction", "clipped", "missing", "dropout", "quality"),
 }
+
+_GENERIC_DOMAIN_TOKENS = frozenset(
+    {
+        "motor",
+        "machine",
+        "equipment",
+        "device",
+        "unit",
+        "system",
+        "check",
+        "checks",
+        "inspection",
+        "inspect",
+        "manual",
+        "sop",
+        "procedure",
+        "report",
+        "log",
+        "maintenance",
+        "reading",
+        "readings",
+        "sensor",
+        "sensors",
+        "value",
+        "values",
+        "status",
+        "history",
+        "data",
+        "note",
+        "notes",
+        "housing",
+        "panel",
+        "weekly",
+        "daily",
+        "ambient",
+        "room",
+        "floor",
+        "nominal",
+    }
+)
 
 
 def _tokenize(text: str) -> Set[str]:
@@ -63,13 +107,22 @@ def _assert_no_evaluator_label_leakage(text: str) -> None:
             )
 
 
-def _revision_applies_to_query(rev: DocumentRevision, query: RetrievalQuery) -> bool:
+def _revision_applies_to_ids(
+    rev: DocumentRevision,
+    machine_id: Optional[str],
+    factory_ids: Tuple[str, ...] = (),
+) -> bool:
     """Enforce factory and machine applicability boundaries within a tenant."""
     if rev.applicable_machine_ids:
-        return query.machine_id in rev.applicable_machine_ids
+        return bool(machine_id and machine_id in rev.applicable_machine_ids)
     if rev.applicable_factory_ids:
-        return bool(set(query.factory_ids) & set(rev.applicable_factory_ids))
+        return bool(set(factory_ids) & set(rev.applicable_factory_ids))
     return True
+
+
+def _revision_applies_to_query(rev: DocumentRevision, query: RetrievalQuery) -> bool:
+    """Enforce factory and machine applicability boundaries for retrieval queries."""
+    return _revision_applies_to_ids(rev, query.machine_id, query.factory_ids)
 
 
 class KnowledgeService:
@@ -97,7 +150,6 @@ class KnowledgeService:
         document_id: str,
         tenant_id: str,
         title: str,
-        source_type: str = "manual",
         revision: str = "1.0",
         equipment_tags: Tuple[str, ...] = (),
         revision_id: Optional[str] = None,
@@ -107,11 +159,13 @@ class KnowledgeService:
         applicable_machine_ids: Tuple[str, ...] = (),
         source_filename: str = "",
         supersedes_revision_id: Optional[str] = None,
+        source_type: str = "manual",
     ) -> DocumentRevision:
         """Register a tenant-owned document revision (starts draft unless approved explicitly)."""
         _assert_no_evaluator_label_leakage(title)
         if not title or not title.strip():
             raise ValueError("Document title is required")
+        clean_source_type = validate_document_source_type(source_type)
         rev_id = revision_id or f"rev-{document_id}-{revision}-{uuid.uuid4().hex[:6]}"
         existing = self._repo.get_revision(rev_id)
         if existing is not None:
@@ -124,7 +178,7 @@ class KnowledgeService:
             document_id=document_id,
             tenant_id=tenant_id,
             title=title.strip(),
-            source_type=source_type,
+            source_type=clean_source_type,
             revision=revision,
             equipment_tags=tuple(t.lower() for t in equipment_tags),
             status=status,
@@ -244,11 +298,16 @@ class KnowledgeService:
         if not new_title:
             raise ValueError("Document title is required")
         _assert_no_evaluator_label_leakage(new_title)
+        clean_source_type = (
+            validate_document_source_type(source_type)
+            if source_type is not None
+            else rev.source_type
+        )
 
         updated = dataclasses.replace(
             rev,
             title=new_title,
-            source_type=source_type or rev.source_type,
+            source_type=clean_source_type,
             equipment_tags=(
                 tuple(t.lower() for t in equipment_tags)
                 if equipment_tags is not None
@@ -517,21 +576,50 @@ class KnowledgeService:
             if not matched and query_tokens:
                 continue
 
-            score = float(len(matched))
-            if observed_norm & set(passage.channel_tags):
+            specific_matched = [t for t in matched if t not in _GENERIC_DOMAIN_TOKENS]
+            generic_matched = [t for t in matched if t in _GENERIC_DOMAIN_TOKENS]
+            channel_overlap = sorted(observed_norm & set(passage.channel_tags))
+            symptom_tokens = _expand_query_terms(query.symptoms) - _GENERIC_DOMAIN_TOKENS
+
+            if symptom_tokens and not (set(specific_matched) & symptom_tokens) and not channel_overlap:
+                # Reject surface-word distractors lacking either symptom concepts or observed channel alignment
+                excluded_ineligible += 1
+                continue
+
+            score = (2.0 * len(specific_matched)) + (0.35 * len(generic_matched))
+            reasons: List[str] = []
+            if specific_matched:
+                reasons.append(f"Matched diagnostic terms: {', '.join(specific_matched[:6])}")
+            elif generic_matched:
+                reasons.append(f"Matched general terms: {', '.join(generic_matched[:4])}")
+
+            if channel_overlap:
+                score += 2.0
+                reasons.append(f"Channel tag match: {', '.join(channel_overlap)}")
+            elif passage.channel_tags and observed_norm:
+                # Document explicitly specifies different channel tags than currently observed
+                score -= 1.5
+
+            if query.machine_id in rev.applicable_machine_ids:
                 score += 1.5
-            if (
-                (equip_norm & set(rev.equipment_tags))
-                or (query.machine_id in rev.applicable_machine_ids)
-                or bool(set(query.factory_ids) & set(rev.applicable_factory_ids))
-            ):
-                score += 1.0
+                reasons.append(f"Scoped to {query.machine_id}")
+            elif bool(set(query.factory_ids) & set(rev.applicable_factory_ids)):
+                score += 0.75
+                reasons.append("Scoped to plant factory")
+            elif equip_norm & set(rev.equipment_tags):
+                score += 0.75
+                reasons.append(f"Matched equipment tags: {', '.join(sorted(equip_norm & set(rev.equipment_tags)))}")
+
             # Penalize passages strictly focused on an unavailable channel
             if passage.channel_tags and set(passage.channel_tags).issubset(unavailable_norm):
                 score -= 0.75
 
-            if score <= 0.0:
+            if score < (2.0 if query_tokens else 0.1):
+                excluded_ineligible += 1
                 continue
+
+            doc_label = DOCUMENT_TYPE_LABELS.get(rev.source_type, rev.source_type)
+            reasons.append(f"Type: {doc_label} v{rev.revision}")
 
             retrieved = RetrievedPassage(
                 evidence_id=f"doc:{rev.revision_id}:{passage.passage_id}",
@@ -541,6 +629,7 @@ class KnowledgeService:
                 source_type=rev.source_type,
                 score=round(score, 4),
                 matched_terms=tuple(matched),
+                retrieval_reason="; ".join(reasons),
             )
             scored_passages.append((-score, rev.document_id, passage.passage_id, retrieved))
 
@@ -598,18 +687,24 @@ class KnowledgeService:
                 continue
 
             score = float(len(matched))
+            case_reasons: List[str] = []
+            if matched:
+                case_reasons.append(f"Matched case terms: {', '.join(matched[:6])}")
             if case.operating_regime.lower() == query.operating_regime.lower():
                 score += 1.0
+                case_reasons.append(f"Same operating regime ({case.operating_regime})")
             if case.machine_category.lower() == query.machine_category.lower():
                 score += 0.5
             if case.machine_id == query.machine_id:
                 score += 0.5
+                case_reasons.append(f"Same machine ({case.machine_id})")
 
             retrieved_case = RetrievedLocalCase(
                 evidence_id=f"lcase:{case.case_id}:{case.version}",
                 case=case,
                 score=round(score, 4),
                 matched_terms=tuple(matched),
+                retrieval_reason="; ".join(case_reasons),
             )
             scored_cases.append((-score, case.case_id, case.version, retrieved_case))
 
@@ -624,8 +719,15 @@ class KnowledgeService:
             excluded_ineligible_count=excluded_ineligible,
         )
 
-    def resolve_citation(self, tenant_id: str, evidence_id: str) -> ResolvedCitation:
-        """Resolve a local document or local case citation under current tenant and lifecycle rules."""
+    def resolve_citation(
+        self,
+        tenant_id: str,
+        evidence_id: str,
+        *,
+        machine_id: Optional[str] = None,
+        factory_ids: Tuple[str, ...] = (),
+    ) -> ResolvedCitation:
+        """Resolve a local document or local case citation under current tenant, machine, and lifecycle rules."""
         parts = (evidence_id or "").split(":")
         if len(parts) == 3 and parts[0] == "doc":
             _, rev_id, pas_id = parts
@@ -644,6 +746,13 @@ class KnowledgeService:
                     status="denied",
                     source_type="document_passage",
                     limitation="Access denied",
+                )
+            if machine_id and not _revision_applies_to_ids(rev, machine_id, factory_ids):
+                return ResolvedCitation(
+                    evidence_id=evidence_id,
+                    status="denied",
+                    source_type="document_passage",
+                    limitation=f"Document applicability scope excludes machine '{machine_id}'",
                 )
             if rev.status == "draft":
                 return ResolvedCitation(

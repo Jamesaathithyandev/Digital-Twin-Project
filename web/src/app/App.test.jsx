@@ -289,4 +289,65 @@ describe('App Navigation & Session Controls', () => {
       expect(publishCalls.length).toBe(1);
     });
   });
+
+  it('carries selected machine and job context cleanly into Assistant and Reports views', async () => {
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/v1/factories')) {
+        return { ok: true, json: async () => ({ factories: [] }) };
+      }
+      if (u.includes('/v1/machines/machine-lathe-01/investigations')) {
+        return {
+          ok: true,
+          json: async () => ({
+            investigations: [
+              {
+                job_id: 'job-carried-1',
+                status: 'reviewed_confirmed',
+                context: { channel: 'temperature', run_scope: 'sim-1', observations_count: 10 },
+                original_finding: { leading_cause: 'overheating', uncertainty: 'moderate', hypotheses: [], recommendations: [], evidence_ledger: [], limitations: [] },
+                human_review: { current_decision: 'confirmed', final_cause: 'overheating', reviews: [], outcomes: [] },
+              },
+            ],
+          }),
+        };
+      }
+      if (u.includes('/v1/investigations/job-carried-1/report')) {
+        return {
+          ok: true,
+          json: async () => ({
+            report_metadata: { job_id: 'job-carried-1', source_provenance: 'simulated', generated_at: '2026-12-14T12:00:00Z' },
+            machine: { machine_id: 'machine-lathe-01', display_name: 'Lathe Motor #1', factory_names: ['North Plant'] },
+            finding: { leading_cause: 'overheating', uncertainty: 'moderate', uncertainty_reason: 'Cooling SOP.', recommendations: [] },
+            readings: [],
+            citations: [],
+            timeline: [],
+            engineer_decision: { current_decision: 'confirmed', final_cause: 'overheating', reviews: [] },
+            intervention_and_outcome: { outcomes: [{ outcome_id: 'o-1', intervention_taken: 'Cleared shroud', observed_result: 'Normal 64 C', resolved_fault: true, recorded_at: '2026-12-14T12:00:00Z' }] },
+          }),
+        };
+      }
+      if (u.includes('/v1/machines')) {
+        return { ok: true, json: async () => ({ machines: [{ machine_id: 'machine-lathe-01', display_name: 'Lathe Motor #1' }] }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByTestId('nav-investigations'));
+    await waitFor(() => {
+      expect(screen.getByTestId('ir-open-report-btn')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('ir-open-report-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('maintenance-report-sheet')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('report-outcome-entry')).toHaveTextContent(/Cleared shroud/i);
+
+    fireEvent.click(screen.getByTestId('nav-assistant'));
+    await waitFor(() => {
+      expect(screen.getByTestId('assistant-page')).toBeInTheDocument();
+      expect(screen.getByTestId('assistant-machine-select').value).toBe('machine-lathe-01');
+    });
+  });
 });

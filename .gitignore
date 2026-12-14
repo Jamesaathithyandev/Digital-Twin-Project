@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+hardware/esp32_firmware/src/config.h
+.pio/
+**/.pio/
 
 # JavaScript and TypeScript dependencies and output
 node_modules/

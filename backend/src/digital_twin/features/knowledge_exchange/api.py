@@ -16,7 +16,7 @@ import json
 import re
 from dataclasses import asdict
 from typing import Any, Dict, Optional
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
 from digital_twin.app.wiring import DigitalTwinApp
 from digital_twin.features.twins.api import DEFAULT_CORS_HEADERS, HttpResponse
@@ -66,7 +66,9 @@ class ExchangeHttpAdapter:
         body: Optional[bytes] = None,
     ) -> HttpResponse:
         clean_method = (method or "GET").upper()
-        clean_path = (path or "").split("?")[0]
+        raw_path = path or ""
+        clean_path, _, query_str = raw_path.partition("?")
+        qs = parse_qs(query_str)
 
         if clean_method == "OPTIONS":
             return HttpResponse(
@@ -189,5 +191,131 @@ class ExchangeHttpAdapter:
             if rec is None:
                 return _json_response(404, {"error": "Publication not found or access denied"})
             return _json_response(200, {"publication": asdict(rec)})
+
+        # GET /v1/exchange/examples?machine_id=...
+        if clean_path in ("/v1/exchange/examples", "/v1/exchange/examples/"):
+            if clean_method != "GET":
+                return _json_response(405, {"error": "Method not allowed"}, {"Allow": "GET"})
+            if not token:
+                return _json_response(401, {"error": "Authentication required"})
+            machine_id = (qs.get("machine_id", [""])[0] or "").strip()
+            if not machine_id:
+                return _json_response(400, {"error": "machine_id query parameter is required"})
+            machine = self.app.get_machine(machine_id, session_token=token)
+            if machine is None:
+                return _json_response(404, {"error": "Machine not found or access denied"})
+
+            from digital_twin.features.cvfks.domain import RecipientContext, explain_cvfks_decision_plainly
+
+            bindings = self.app.assets.get_bindings_for_machine(machine_id)
+            binding = bindings[0] if bindings else None
+            twin = self.app.get_twin_state(machine_id, session_token=token, run_scope="live")
+            chans = tuple(c.lower() for c in binding.permitted_channels) if binding else ()
+            ctx_cfg = getattr(self.app, "_machine_context_profiles", {}).get(machine_id, {})
+            avail_feats = tuple(ctx_cfg.get("available_features") or ()) or chans
+            live_ch = twin.channels if twin else {}
+            recipient = RecipientContext(
+                machine_id=machine_id,
+                tenant_id=machine.tenant_id,
+                machine_category=str(ctx_cfg.get("machine_category", "induction_motor")),
+                component_inventory=tuple(ctx_cfg.get("component_inventory") or ("stator", "rotor", "bearing")),
+                available_channels=chans,
+                available_features=avail_feats,
+                operating_regime=str(ctx_cfg.get("operating_regime", "nominal")),
+                source_provenance=binding.source_type if binding else "simulated",
+                rpm_value=live_ch["rpm"].value if "rpm" in live_ch and live_ch["rpm"].value is not None else 1750.0,
+                temperature_value=live_ch["temperature"].value if "temperature" in live_ch and live_ch["temperature"].value is not None else 64.0,
+                vibration_value=live_ch["vibration"].value if "vibration" in live_ch and live_ch["vibration"].value is not None else 2.6,
+                current_value=live_ch["current"].value if "current" in live_ch and live_ch["current"].value is not None else None,
+                symptoms=chans,
+                exchange_available=getattr(self.app, "_exchange_available", True),
+                profile_valid=bool(ctx_cfg.get("profile_valid", True)),
+            )
+            pool_id, cand_pool = self.app.exchange.build_authorized_candidate_pool(
+                recipient_tenant_id=machine.tenant_id,
+                target_incident_id=f"preview-check-{machine_id}",
+            )
+            by_key = {(c.case_id, c.version): c for c in cand_pool}
+            if hasattr(self.app, "cvfks") and self.app.cvfks is not None:
+                from digital_twin.features.cvfks.domain import CandidateDecisionRecord
+                # Evaluate candidate decisions read-only without mutating investigation tables
+                helped = []
+                withheld = []
+                for cand in cand_pool:
+                    failed, reasons = self.app.cvfks._run_mandatory_checks(cand, recipient)
+                    if failed:
+                        dec = CandidateDecisionRecord(
+                            decision_id="preview-withheld",
+                            pool_id=pool_id,
+                            job_id=None,
+                            case_id=cand.case_id,
+                            case_version=cand.version,
+                            source_alias=cand.source_alias,
+                            confirmed_cause=cand.confirmed_cause,
+                            outcome="withheld_mandatory",
+                            failed_checks=failed,
+                            reasons=reasons,
+                        )
+                    else:
+                        total_s, m_s, f_s, o_s, e_s, ord_rel = self.app.cvfks._score_components(cand, recipient)
+                        outcome = "admitted" if total_s >= self.app.cvfks._policy.admission_threshold else "below_threshold"
+                        dec = CandidateDecisionRecord(
+                            decision_id="preview-scored",
+                            pool_id=pool_id,
+                            job_id=None,
+                            case_id=cand.case_id,
+                            case_version=cand.version,
+                            source_alias=cand.source_alias,
+                            confirmed_cause=cand.confirmed_cause,
+                            outcome=outcome,
+                            reasons=(f"Compatibility score {total_s:.2f}",),
+                            score=total_s,
+                            m_score=m_s,
+                            f_score=f_s,
+                            o_score=o_s,
+                            e_score=e_s,
+                            ordinary_relevance=ord_rel,
+                        )
+                    item = {
+                        "case_id": cand.case_id,
+                        "version": cand.version,
+                        "source_alias": cand.source_alias,
+                        "confirmed_cause": cand.confirmed_cause,
+                        "fault_signature": cand.fault_signature,
+                        "critical_features": list(cand.critical_features),
+                        "action": cand.action,
+                        "outcome_summary": cand.outcome_summary,
+                        "status": dec.outcome,
+                        "failed_checks": list(dec.failed_checks),
+                        "reasons": list(dec.reasons),
+                        "plain_reason": explain_cvfks_decision_plainly(dec),
+                        "score": dec.score,
+                    }
+                    if dec.outcome == "admitted":
+                        helped.append(item)
+                    else:
+                        withheld.append(item)
+                return _json_response(
+                    200,
+                    {
+                        "machine_id": machine_id,
+                        "machine_name": machine.display_name,
+                        "available_features": list(avail_feats),
+                        "helped_examples": helped,
+                        "withheld_examples": withheld,
+                        "total_authorized_candidates": len(by_key),
+                    },
+                )
+            return _json_response(
+                200,
+                {
+                    "machine_id": machine_id,
+                    "machine_name": machine.display_name,
+                    "available_features": list(avail_feats),
+                    "helped_examples": [],
+                    "withheld_examples": [],
+                    "total_authorized_candidates": 0,
+                },
+            )
 
         return _json_response(404, {"error": "Not found"})

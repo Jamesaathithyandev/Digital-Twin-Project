@@ -14,6 +14,7 @@ from dataclasses import asdict
 from typing import Any, Dict, List, Optional
 
 from digital_twin.app.wiring import DigitalTwinApp
+from digital_twin.features.telemetry.service import QualityRejectedError
 from digital_twin.features.twins.api import DEFAULT_CORS_HEADERS, HttpResponse
 
 
@@ -106,9 +107,18 @@ class TelemetryHttpAdapter:
                     machine_id=item.get("machine_id"),
                     run_scope=str(item.get("run_scope", "live")),
                     credential=credential,
+                    quality=str(item.get("quality", "valid")),
                 )
             except PermissionError:
                 return _json_response(403, {"error": "Ingestion access denied"})
+            except QualityRejectedError as exc:
+                return _json_response(
+                    422,
+                    {
+                        "error": str(exc),
+                        "quality_issue": asdict(exc.issue) if exc.issue is not None else None,
+                    },
+                )
             except ValueError as exc:
                 return _json_response(400, {"error": str(exc)})
             ingested.append(

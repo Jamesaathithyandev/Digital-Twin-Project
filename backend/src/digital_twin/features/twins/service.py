@@ -37,6 +37,7 @@ class ChannelSnapshot:
     event_id: str = ""
     received_at: str = ""
     freshness: str = "fresh"
+    quality: str = "valid"
 
     @property
     def is_stale(self) -> bool:
@@ -265,6 +266,7 @@ class TwinService:
                 provenance=observation.provenance,
                 event_id=observation.event_id,
                 received_at=observation.received_at,
+                quality=getattr(observation, "quality", "valid"),
             )
             return self._repo.save_channel_snapshot(observation.machine_id, scope, new_snapshot)
 

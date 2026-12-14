@@ -38,13 +38,14 @@ export function ManualsPage({
   const equipmentByFactory =
     factoriesProp.length > 0 ? equipmentProp : loadedEquipmentByFactory;
   const [manuals, setManuals] = useState([]);
+  const [typeFilter, setTypeFilter] = useState('all');
   const [permissions, setPermissions] = useState({ can_author: false, can_approve: false });
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ type: null, message: null });
 
   // Authoring form state
   const [title, setTitle] = useState('');
-  const [sourceType, setSourceType] = useState('procedure');
+  const [sourceType, setSourceType] = useState('sop');
   const [revision, setRevision] = useState('1.0');
   const [filename, setFilename] = useState('');
   const [pdfBase64, setPdfBase64] = useState('');
@@ -441,9 +442,10 @@ export function ManualsPage({
                   value={sourceType}
                   onChange={(e) => setSourceType(e.target.value)}
                 >
-                  <option value="procedure">SOP / Procedure</option>
-                  <option value="manual">Equipment Manual</option>
-                  <option value="internal_guidance">Engineering Note</option>
+                  <option value="sop">SOP / Procedure</option>
+                  <option value="manual">Maintenance Manual</option>
+                  <option value="incident_report">Historical Incident Report</option>
+                  <option value="maintenance_log">Maintenance Log</option>
                 </select>
               </div>
               <div className="manuals-field">
@@ -590,14 +592,42 @@ export function ManualsPage({
         </div>
 
         <div className="manuals-card" data-testid="manuals-library-card">
-          <h3>Scoped manuals &amp; revision history</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+            <h3 style={{ margin: 0 }}>Knowledge library &amp; revision history</h3>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }} role="group" aria-label="Filter by document type">
+              {[
+                ['all', 'All'],
+                ['sop', 'SOPs'],
+                ['manual', 'Manuals'],
+                ['incident_report', 'Incident reports'],
+                ['maintenance_log', 'Maintenance logs'],
+              ].map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={typeFilter === id ? 'manuals-btn-primary' : 'manuals-btn-secondary'}
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  data-testid={`filter-doc-${id}`}
+                  onClick={() => setTypeFilter(id)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
           {loading ? (
             <p className="ir-meta-note">Loading document library…</p>
           ) : manuals.length === 0 ? (
             <p className="ir-meta-note">No manuals uploaded yet in this organization.</p>
           ) : (
             <div className="manuals-library-list">
-              {manuals.map((rev) => {
+              {manuals
+                .filter((rev) => {
+                  if (typeFilter === 'all') return true;
+                  const norm = rev.source_type === 'procedure' ? 'sop' : rev.source_type === 'internal_guidance' ? 'manual' : rev.source_type;
+                  return norm === typeFilter;
+                })
+                .map((rev) => {
                 const factoryLabels = (rev.applicable_factory_ids || []).map((fid) => factoryNameMap[fid] || fid);
                 const machineLabels = (rev.applicable_machine_ids || []).map((mid) => machineNameMap[mid] || mid);
                 return (
@@ -615,7 +645,9 @@ export function ManualsPage({
                           <span className={`manuals-chip is-${rev.status}`} data-testid={`status-${rev.revision_id}`}>
                             {rev.status.toUpperCase()}
                           </span>
-                          <span className="manuals-chip">{rev.source_type}</span>
+                          <span className="manuals-chip">
+                            {rev.source_type_label || rev.source_type?.replaceAll('_', ' ')}
+                          </span>
                           {rev.source_filename && <span className="manuals-chip">{rev.source_filename}</span>}
                           {rev.supersedes_revision_id && (
                             <span className="manuals-chip">Supersedes {rev.supersedes_revision_id}</span>

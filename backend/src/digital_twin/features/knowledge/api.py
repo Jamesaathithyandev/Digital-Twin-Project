@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, unquote
 
 from digital_twin.app.wiring import DigitalTwinApp
 from digital_twin.features.identity.service import AuthenticationError
+from digital_twin.features.knowledge.domain import DOCUMENT_TYPE_LABELS
 from digital_twin.features.knowledge.extraction import UnreadableDocumentError
 from digital_twin.features.twins.api import DEFAULT_CORS_HEADERS, HttpResponse
 
@@ -91,6 +92,7 @@ class KnowledgeHttpAdapter:
             if clean_method == "GET":
                 machine_id = qs.get("machine_id", [None])[0]
                 tenant_id = qs.get("organization_id", [None])[0]
+                source_type_filter = qs.get("source_type", [None])[0]
                 res = self.app.list_manuals(
                     tenant_id=tenant_id,
                     machine_id=machine_id,
@@ -98,6 +100,17 @@ class KnowledgeHttpAdapter:
                 )
                 if res is None:
                     return _json_response(404, {"error": "No accessible manual library found"})
+                if source_type_filter:
+                    clean_st = source_type_filter.strip().lower()
+                    res = {
+                        **res,
+                        "manuals": [
+                            m
+                            for m in res.get("manuals", [])
+                            if m.get("source_type", "").lower() == clean_st
+                            or (clean_st == "sop" and m.get("source_type") == "procedure")
+                        ],
+                    }
                 return _json_response(200, res)
 
             if clean_method == "POST":
@@ -169,6 +182,10 @@ class KnowledgeHttpAdapter:
                             "section_locator": p.passage.section_locator,
                             "text": p.passage.text,
                             "score": p.score,
+                            "source_type": p.source_type,
+                            "source_type_label": DOCUMENT_TYPE_LABELS.get(p.source_type, p.source_type),
+                            "matched_terms": list(p.matched_terms),
+                            "retrieval_reason": p.retrieval_reason,
                         }
                         for p in res.passages
                     ],
@@ -391,6 +408,7 @@ class KnowledgeHttpAdapter:
             "tenant_id": rev.tenant_id,
             "title": rev.title,
             "source_type": rev.source_type,
+            "source_type_label": DOCUMENT_TYPE_LABELS.get(rev.source_type, rev.source_type),
             "revision": rev.revision,
             "status": rev.status,
             "approved_by": rev.approved_by,

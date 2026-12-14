@@ -162,10 +162,12 @@ class InvestigationWorker:
         app: DigitalTwinApp,
         executor: Optional[Callable[[PinnedDiagnosticContext], DeterministicDiagnosisOutput]] = None,
         worker_id: str = "worker-local-01",
+        reasoner: Optional[Any] = None,
     ) -> None:
         self._app = app
         self._executor = executor or DeterministicSubstituteExecutor()
         self._worker_id = worker_id
+        self._reasoner = reasoner
 
     def build_pinned_context(
         self,
@@ -258,11 +260,11 @@ class InvestigationWorker:
             ):
                 symptoms.extend(["overheating", "elevated", "temperature"])
 
-            if snap.run_scope.startswith("sim-"):
-                sim_obs_by_chan: Dict[str, List[float]] = {}
+            if pinned_obs or companion_obs:
+                obs_by_chan: Dict[str, List[float]] = {}
                 for obs_item in (pinned_obs + companion_obs):
-                    sim_obs_by_chan.setdefault(obs_item.channel.lower(), []).append(float(obs_item.value))
-                for ch_name, ch_vals in sim_obs_by_chan.items():
+                    obs_by_chan.setdefault(obs_item.channel.lower(), []).append(float(obs_item.value))
+                for ch_name, ch_vals in obs_by_chan.items():
                     ch_med = sorted(ch_vals)[len(ch_vals) // 2]
                     if ch_name == "temperature" and ch_med >= 70.0:
                         symptoms.extend(["overheating", "elevated", "temperature", "cooling", "airflow"])
@@ -272,11 +274,11 @@ class InvestigationWorker:
                         symptoms.extend(["current", "elevated", "overload", "load", "torque"])
                     elif ch_name == "rpm" and ch_med < 100.0:
                         symptoms.extend(["rpm", "stall", "zero", "speed", "locked"])
-                if any(len(vals) < 10 for vals in sim_obs_by_chan.values()):
+                if any(len(vals) < 10 for vals in obs_by_chan.values()):
                     symptoms.extend(["missing", "dropout", "continuity", "gap"])
                 symptoms = list(dict.fromkeys(symptoms))
 
-            all_known_channels = {"rpm", "temperature", "vibration", "current"}
+            all_known_channels = {"rpm", "temperature", "vibration", "current", "pressure"}
             observed_channels = {o.channel.lower() for o in (pinned_obs + companion_obs)} or {
                 snap.channel.lower()
             }
@@ -421,8 +423,16 @@ class InvestigationWorker:
         job_id: Optional[str] = None,
     ) -> WorkerRunOutcome:
         """Claim and execute the next claimable investigation job."""
-        model_version = getattr(self._executor, "model_version", "deterministic-system-c-v1")
-        prompt_version = getattr(self._executor, "prompt_version", "system-c-prompt-v1")
+        model_version = getattr(
+            self._reasoner,
+            "model_version",
+            getattr(self._executor, "model_version", "deterministic-system-c-v1"),
+        )
+        prompt_version = getattr(
+            self._reasoner,
+            "prompt_version",
+            getattr(self._executor, "prompt_version", "system-c-prompt-v1"),
+        )
         retrieval_version = getattr(self._executor, "retrieval_config_version", "v1.0")
 
         claimed = self._app.investigations.claim_next_job(
@@ -471,11 +481,65 @@ class InvestigationWorker:
             )
 
         try:
+            eff_context = getattr(output, "updated_context", None) or context
+            eff_suspected = output.suspected_cause
+            eff_summary = output.summary
+            eff_uncertainty = output.uncertainty
+            eff_unc_reason = output.uncertainty_reason
+            eff_refs = list(output.evidence_refs_used)
+            eff_limitations = list(output.limitations)
+
+            eff_substitute = output.model_is_substitute
             with self._app._atomic():
+                proposal = getattr(output, "raw_proposal", None)
+                if (
+                    proposal is None
+                    and hasattr(self._app, "diagnosis")
+                    and self._app.diagnosis is not None
+                    and type(self._executor) is DeterministicSubstituteExecutor
+                ):
+                    from digital_twin.features.diagnosis.agent_engine import (
+                        coordinate_diagnosis_workflow,
+                    )
+
+                    eff_context, proposal, _trace, stop_reason = coordinate_diagnosis_workflow(
+                        app=self._app,
+                        context=eff_context,
+                        reasoner=self._reasoner or self._app.diagnosis._reasoner,
+                        admitted_shared_cases=eff_context.admitted_shared_cases,
+                    )
+                    if self._reasoner is not None and not getattr(
+                        self._reasoner, "is_substitute", False
+                    ):
+                        eff_substitute = False
+                    if (
+                        self._reasoner is not None
+                        or stop_reason
+                        in (
+                            "resolved_via_targeted_retrieval",
+                            "conflicting_evidence_abstention",
+                            "enriched_via_targeted_retrieval",
+                        )
+                    ) and proposal.hypotheses:
+                        lead_h = proposal.hypotheses[0]
+                        eff_suspected = lead_h.suspected_cause
+                        eff_summary = lead_h.rationale
+                        eff_uncertainty = lead_h.uncertainty
+                        eff_unc_reason = lead_h.uncertainty_reason
+                        eff_limitations = list(
+                            dict.fromkeys(eff_limitations + list(proposal.limitations))
+                        )
+                        for rp in eff_context.retrieved_passages:
+                            if rp.evidence_id not in eff_refs:
+                                eff_refs.append(rp.evidence_id)
+                        for lc in eff_context.retrieved_local_cases:
+                            if lc.evidence_id not in eff_refs:
+                                eff_refs.append(lc.evidence_id)
+
                 # Revalidate current eligibility of any referenced local knowledge before committing
                 eligible_refs: List[str] = []
-                limitations_list = list(output.limitations)
-                for ref in output.evidence_refs_used:
+                limitations_list = list(eff_limitations)
+                for ref in eff_refs:
                     if ref.startswith("doc:") or ref.startswith("lcase:"):
                         resolved = self._app.knowledge.resolve_citation(job.tenant_id, ref)
                         if resolved.status == "accessible":
@@ -489,13 +553,13 @@ class InvestigationWorker:
 
                 updated_job, updated_attempt, result = self._app.investigations.commit_result(
                     attempt_id=attempt.attempt_id,
-                    suspected_cause=output.suspected_cause,
-                    summary=output.summary,
-                    uncertainty=output.uncertainty,
-                    uncertainty_reason=output.uncertainty_reason,
+                    suspected_cause=eff_suspected,
+                    summary=eff_summary,
+                    uncertainty=eff_uncertainty,
+                    uncertainty_reason=eff_unc_reason,
                     evidence_refs_used=tuple(eligible_refs),
                     limitations=tuple(limitations_list),
-                    model_is_substitute=output.model_is_substitute,
+                    model_is_substitute=eff_substitute,
                 )
 
                 if hasattr(self._app, "diagnosis") and self._app.diagnosis is not None:
@@ -506,32 +570,24 @@ class InvestigationWorker:
                     )
 
                     ledger = self._app.diagnosis.build_evidence_ledger(
-                        context,
-                        admitted_shared_cases=context.admitted_shared_cases,
+                        eff_context,
+                        admitted_shared_cases=eff_context.admitted_shared_cases,
                     )
-                    proposal = getattr(output, "raw_proposal", None)
-                    if proposal is None and type(self._executor) is DeterministicSubstituteExecutor:
-                        proposal = self._app.diagnosis._reasoner.generate(
-                            context,
-                            ledger,
-                            extra_observations=context.companion_observations,
-                            admitted_shared_cases=context.admitted_shared_cases,
-                        )
-                    elif proposal is None:
+                    if proposal is None:
                         ref_to_ev = {entry.source_ref: entry.evidence_id for entry in ledger}
                         mapped_ids = tuple(
-                            ref_to_ev.get(ref, ref) for ref in output.evidence_refs_used
+                            ref_to_ev.get(ref, ref) for ref in eff_refs
                         )
                         proposal = RawDiagnosisProposal(
                             hypotheses=(
                                 Hypothesis(
                                     hypothesis_id="hyp-1",
                                     rank=1,
-                                    suspected_cause=output.suspected_cause,
-                                    rationale=output.summary,
+                                    suspected_cause=eff_suspected,
+                                    rationale=eff_summary,
                                     supporting_evidence_ids=mapped_ids,
-                                    uncertainty=output.uncertainty,
-                                    uncertainty_reason=output.uncertainty_reason,
+                                    uncertainty=eff_uncertainty,
+                                    uncertainty_reason=eff_unc_reason,
                                 ),
                             ),
                             recommendations=(
@@ -555,13 +611,13 @@ class InvestigationWorker:
                         return res.status == "accessible"
 
                     self._app.diagnosis.validate_and_record(
-                        context=context,
+                        context=eff_context,
                         result_id=result.result_id,
                         proposal=proposal,
                         ledger=ledger,
-                        admitted_shared_cases=context.admitted_shared_cases,
+                        admitted_shared_cases=eff_context.admitted_shared_cases,
                         external_resolver=_ext_resolver,
-                        external_assessment=context.external_assessment,
+                        external_assessment=eff_context.external_assessment,
                     )
 
             return WorkerRunOutcome(

@@ -9,6 +9,41 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
 
+VALID_DOCUMENT_SOURCE_TYPES = frozenset(
+    {"manual", "sop", "procedure", "incident_report", "maintenance_log", "internal_guidance"}
+)
+
+DOCUMENT_TYPE_LABELS = {
+    "manual": "Maintenance Manual",
+    "sop": "SOP",
+    "procedure": "SOP",
+    "incident_report": "Historical Incident Report",
+    "maintenance_log": "Maintenance Log",
+    "internal_guidance": "Internal Guidance",
+}
+
+
+def validate_document_source_type(raw: Optional[str]) -> str:
+    """Validate and normalize document source type against all diagram knowledge base categories."""
+    clean = (raw or "manual").strip().lower()
+    aliases = {
+        "maintenance_manual": "manual",
+        "manuals": "manual",
+        "standard_operating_procedure": "sop",
+        "sops": "sop",
+        "historical_incident_report": "incident_report",
+        "incident": "incident_report",
+        "incident_reports": "incident_report",
+        "log": "maintenance_log",
+        "maintenance_logs": "maintenance_log",
+    }
+    clean = aliases.get(clean, clean)
+    if clean not in VALID_DOCUMENT_SOURCE_TYPES:
+        raise ValueError(
+            f"Unsupported document type '{raw}'. Allowed: manual, sop, incident_report, maintenance_log"
+        )
+    return clean
+
 
 @dataclass(frozen=True)
 class DocumentRevision:
@@ -18,7 +53,7 @@ class DocumentRevision:
     document_id: str
     tenant_id: str
     title: str
-    source_type: str = "manual"  # "manual", "procedure", "internal_guidance"
+    source_type: str = "manual"  # "manual", "sop", "incident_report", "maintenance_log", "procedure", "internal_guidance"
     revision: str = "1.0"
     equipment_tags: Tuple[str, ...] = field(default_factory=tuple)
     status: str = "draft"  # "draft", "approved", "retired"
@@ -139,6 +174,7 @@ class RetrievedPassage:
     source_type: str
     score: float
     matched_terms: Tuple[str, ...] = field(default_factory=tuple)
+    retrieval_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -149,6 +185,7 @@ class RetrievedLocalCase:
     case: LocalCaseRecord
     score: float
     matched_terms: Tuple[str, ...] = field(default_factory=tuple)
+    retrieval_reason: str = ""
 
 
 @dataclass(frozen=True)

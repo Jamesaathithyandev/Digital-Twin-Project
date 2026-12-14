@@ -94,6 +94,7 @@ class DeterministicSystemCReasoner:
         med_curr = sorted(obs_by_chan["current"])[len(obs_by_chan["current"]) // 2] if "current" in obs_by_chan else None
         med_rpm = sorted(obs_by_chan["rpm"])[len(obs_by_chan["rpm"]) // 2] if "rpm" in obs_by_chan else None
         med_vib = sorted(obs_by_chan["vibration"])[len(obs_by_chan["vibration"]) // 2] if "vibration" in obs_by_chan else None
+        med_press = sorted(obs_by_chan["pressure"])[len(obs_by_chan["pressure"]) // 2] if "pressure" in obs_by_chan else None
 
         score_res = context.temperature_score
         temp_elevated = (
@@ -384,6 +385,51 @@ class DeterministicSystemCReasoner:
                         purpose="Restore heat dissipation efficiency",
                         priority="scheduled",
                         prerequisites=("Verify housing temperature with external thermometer",),
+                        supporting_evidence_ids=base_refs,
+                    ),
+                ),
+                model_version=self.model_version,
+                prompt_version=self.prompt_version,
+                model_is_substitute=True,
+            )
+
+        # 4b. Low discharge / manifold pressure
+        if med_press is not None and med_press < 6.0:
+            conflict_curr = tuple(obs_ids[-1:]) if (med_curr is not None and med_curr < 11.5) else ()
+            return RawDiagnosisProposal(
+                hypotheses=(
+                    Hypothesis(
+                        hypothesis_id="hyp-1",
+                        rank=1,
+                        suspected_cause="pressure_drop",
+                        rationale=(
+                            f"Discharge manifold pressure dropped (median {med_press:.2f} bar) below nominal operating band "
+                            "while compressor shaft remained driven."
+                        ),
+                        supporting_evidence_ids=base_refs,
+                        missing_measurements=(),
+                        uncertainty="moderate",
+                        uncertainty_reason="Discharge pressure loss observed; unloader valve, suction filter, and downstream seal leakage should be verified.",
+                    ),
+                    Hypothesis(
+                        hypothesis_id="hyp-2",
+                        rank=2,
+                        suspected_cause="mechanical_overload",
+                        rationale="Motor drive bind could reduce compressor speed and header flow if current surged.",
+                        supporting_evidence_ids=tuple(obs_ids[:1]),
+                        conflicting_evidence_ids=conflict_curr,
+                        missing_measurements=("current",) if "current" not in obs_by_chan else (),
+                        uncertainty="high",
+                        uncertainty_reason="Nominal motor current contradicts drive overload.",
+                    ),
+                ),
+                recommendations=(
+                    Recommendation(
+                        recommendation_id="rec-1",
+                        action="Inspect unloader valve seating, suction intake filter, and manifold pressure gauge calibration.",
+                        purpose="Locate pressure drop across compressor stage",
+                        priority="scheduled",
+                        prerequisites=("Relieve residual header pressure per lockout checklist",),
                         supporting_evidence_ids=base_refs,
                     ),
                 ),
@@ -771,6 +817,8 @@ class DiagnosisService:
             model_is_substitute=eff_proposal.model_is_substitute,
             created_at=now_dt.isoformat(),
             external_assessment=external_assessment,
+            agent_trace=tuple(eff_proposal.agent_trace),
+            stop_reason=eff_proposal.stop_reason,
         )
         self._repo.save(finding)
         return finding

@@ -82,6 +82,7 @@ from digital_twin.features.investigations.repository import (
 )
 from digital_twin.features.investigations.service import InvestigationService
 from digital_twin.features.knowledge.domain import (
+    DOCUMENT_TYPE_LABELS,
     DocumentPassage,
     DocumentRevision,
     IndexRevision,
@@ -98,10 +99,14 @@ from digital_twin.features.knowledge_exchange.repository import TestOnlyInMemory
 from digital_twin.features.knowledge_exchange.service import KnowledgeExchangeService
 from digital_twin.features.telemetry.service import (
     DEFAULT_SIMULATED_TEMPERATURE_PROFILE,
+    VALID_TELEMETRY_QUALITIES,
     ChannelProfile,
     Observation,
+    QualityRejectedError,
+    TelemetryQualityIssue,
     TelemetryService,
     TestOnlyInMemoryTelemetryRepository,
+    validate_iso_timestamp,
 )
 from digital_twin.features.twins.service import (
     ChannelSnapshot,
@@ -649,6 +654,7 @@ class DigitalTwinApp:
                         "received_at": obs.received_at,
                         "provenance": obs.provenance,
                         "source_id": obs.source_id,
+                        "quality": getattr(obs, "quality", "valid"),
                     }
                     for obs in obs_list
                 ]
@@ -666,6 +672,7 @@ class DigitalTwinApp:
                         "received_at": obs.received_at,
                         "provenance": obs.provenance,
                         "source_id": obs.source_id,
+                        "quality": getattr(obs, "quality", "valid"),
                     }
                     for obs in obs_list
                 ]
@@ -781,6 +788,7 @@ class DigitalTwinApp:
         credential: Optional[str] = None,
         *,
         source_credential: Optional[str] = None,
+        quality: str = "valid",
     ) -> Observation:
         """Ingest a reading: validates through telemetry and projects into twin if new.
 
@@ -793,6 +801,8 @@ class DigitalTwinApp:
         - Returns generic denial response ('PermissionError: Ingestion access denied').
         - Leaves telemetry history and twin state unchanged on denial.
         - Deduplicates identical events safely per Document 008 §3.1.
+        - Records non-'valid' quality flags ('missing', 'clipped', 'sensor_fault') separately
+          without polluting valid telemetry history or overwriting latest valid twin state.
         """
         cred = credential or source_credential
         authenticated_source = self.identity.resolve_source_by_credential(cred)
@@ -810,6 +820,33 @@ class DigitalTwinApp:
         if norm_channel not in binding.permitted_channels:
             raise PermissionError("Ingestion access denied")
 
+        norm_quality = (quality or "valid").strip().lower()
+        if norm_quality not in VALID_TELEMETRY_QUALITIES:
+            raise ValueError(
+                f"Unsupported telemetry quality '{quality}'. Allowed: {sorted(VALID_TELEMETRY_QUALITIES)}"
+            )
+        if norm_quality != "valid":
+            try:
+                validate_iso_timestamp(observed_at)
+                obs_ts = observed_at
+            except ValueError:
+                obs_ts = self.telemetry._clock().isoformat()
+            issue = self.telemetry.record_quality_issue(
+                source_id=authenticated_source,
+                machine_id=binding.machine_id,
+                channel=norm_channel,
+                quality=norm_quality,
+                raw_value=value,
+                unit=unit,
+                observed_at=obs_ts,
+                reason=f"Reading flagged '{norm_quality}' on channel '{norm_channel}' and excluded from valid twin state",
+                run_scope=run_scope,
+            )
+            raise QualityRejectedError(
+                f"Telemetry quality '{norm_quality}' flagged and excluded from twin state",
+                issue=issue,
+            )
+
         with self._atomic():
             observation, is_duplicate = self.telemetry.record_reading(
                 event_id=event_id,
@@ -820,10 +857,31 @@ class DigitalTwinApp:
                 observed_at=observed_at,
                 machine_id=machine_id,
                 run_scope=run_scope,
+                quality="valid",
             )
             if not is_duplicate:
                 self.twins.project_observation(observation)
         return observation
+
+    def list_telemetry_quality_issues(
+        self,
+        machine_id: str,
+        session_token: Optional[str] = None,
+        *,
+        run_scope: str = "live",
+        limit: int = 10,
+    ) -> Optional[List[TelemetryQualityIssue]]:
+        """List recent flagged telemetry quality issues for an authorized machine."""
+        if not session_token:
+            return None
+        try:
+            session = self.identity.resolve_session(session_token)
+        except AuthenticationError:
+            return None
+        machine = self.assets.get_machine(machine_id)
+        if machine is None or not self.identity.can_inspect_machine(session.user_id, machine.tenant_id):
+            return None
+        return self.telemetry.list_quality_issues(machine_id, run_scope=run_scope, limit=limit)
 
     def get_twin_state(
         self,
@@ -894,6 +952,7 @@ class DigitalTwinApp:
                         event_id=snapshot.event_id,
                         received_at=snapshot.received_at,
                         freshness=freshness,
+                        quality=snapshot.quality,
                     )
                 else:
                     canonical_unit = profile.canonical_unit if profile else ""
@@ -907,6 +966,7 @@ class DigitalTwinApp:
                         event_id="",
                         received_at="",
                         freshness="awaiting_data",
+                        quality="awaiting_data",
                     )
 
         # 2. Include any projected channel in twin not already covered by bindings
@@ -930,6 +990,7 @@ class DigitalTwinApp:
                             event_id=snap.event_id,
                             received_at=snap.received_at,
                             freshness=freshness,
+                            quality=snap.quality,
                         )
                     else:
                         live_channels[ch_name] = snap
@@ -1868,11 +1929,18 @@ class DigitalTwinApp:
             additional_attempts=additional_attempts,
         )
 
-    def create_investigation_worker(self, executor=None, worker_id: str = "worker-local-01"):
+    def create_investigation_worker(
+        self,
+        executor=None,
+        worker_id: str = "worker-local-01",
+        reasoner=None,
+    ):
         """Create a scoped investigation worker bound to this application."""
         from digital_twin.features.investigations.worker import InvestigationWorker
 
-        return InvestigationWorker(self, executor=executor, worker_id=worker_id)
+        return InvestigationWorker(
+            self, executor=executor, worker_id=worker_id, reasoner=reasoner
+        )
 
     def _validate_manual_scope_targets(
         self,
@@ -1904,7 +1972,6 @@ class DigitalTwinApp:
         document_id: str,
         tenant_id: str,
         title: str,
-        source_type: str = "manual",
         revision: str = "1.0",
         equipment_tags: Tuple[str, ...] = (),
         revision_id: Optional[str] = None,
@@ -1914,6 +1981,7 @@ class DigitalTwinApp:
         applicable_machine_ids: Tuple[str, ...] = (),
         source_filename: str = "",
         supersedes_revision_id: Optional[str] = None,
+        source_type: str = "manual",
     ) -> Optional[DocumentRevision]:
         """Register a tenant-scoped maintenance document revision if caller is authorized."""
         if not session_token:
@@ -2112,6 +2180,7 @@ class DigitalTwinApp:
                         "tenant_id": rev.tenant_id,
                         "title": rev.title,
                         "source_type": rev.source_type,
+                        "source_type_label": DOCUMENT_TYPE_LABELS.get(rev.source_type, rev.source_type),
                         "revision": rev.revision,
                         "status": rev.status,
                         "approved_by": rev.approved_by,
@@ -2282,14 +2351,31 @@ class DigitalTwinApp:
         self,
         evidence_id: str,
         session_token: Optional[str] = None,
+        *,
+        machine_id: Optional[str] = None,
     ) -> Optional[ResolvedCitation]:
-        """Resolve an evidence citation (obs, doc, lcase) under current tenant and lifecycle permissions."""
+        """Resolve an evidence citation (obs, doc, lcase) under current tenant, machine, and lifecycle permissions."""
         if not session_token:
             return None
         try:
             session = self.identity.resolve_session(session_token)
         except AuthenticationError:
             return None
+
+        req_machine = (machine_id or "").strip() or None
+        req_factory_ids: Tuple[str, ...] = ()
+        if req_machine is not None:
+            m_obj = self.assets.get_machine(req_machine)
+            if m_obj is None or not self.identity.can_inspect_machine(session.user_id, m_obj.tenant_id):
+                return ResolvedCitation(
+                    evidence_id=evidence_id,
+                    status="denied",
+                    source_type="unknown",
+                    limitation="Access denied",
+                )
+            req_factory_ids = self.assets.get_factory_ids_for_machine(
+                m_obj.machine_id, tenant_id=m_obj.tenant_id
+            )
 
         if evidence_id.startswith("obs:"):
             parts = evidence_id.split(":", 2)
@@ -2303,6 +2389,13 @@ class DigitalTwinApp:
             if machine is None or not self.identity.can_inspect_machine(session.user_id, machine.tenant_id):
                 return ResolvedCitation(
                     evidence_id=evidence_id, status="denied", source_type="observation", limitation="Access denied"
+                )
+            if req_machine is not None and req_machine != machine.machine_id:
+                return ResolvedCitation(
+                    evidence_id=evidence_id,
+                    status="denied",
+                    source_type="observation",
+                    limitation="Observation belongs to a different machine",
                 )
             for obs in self.telemetry.get_observations():
                 if obs.source_id == source_id and obs.event_id == event_id and obs.machine_id == machine.machine_id:
@@ -2328,7 +2421,12 @@ class DigitalTwinApp:
             return ResolvedCitation(evidence_id=evidence_id, status="denied", source_type="shared_case", limitation="Access denied")
 
         for org_id in orgs:
-            res = self.knowledge.resolve_citation(org_id, evidence_id)
+            res = self.knowledge.resolve_citation(
+                org_id,
+                evidence_id,
+                machine_id=req_machine,
+                factory_ids=req_factory_ids,
+            )
             if res.status in ("accessible", "retired"):
                 return res
             if res.status == "denied":
@@ -2403,6 +2501,10 @@ class DigitalTwinApp:
         supporting_evidence_ids: Tuple[str, ...] = (),
         fault_signature: Optional[str] = None,
         operating_regime: str = "nominal",
+        machine_category: str = "induction_motor",
+        component_inventory: Tuple[str, ...] = (),
+        sensor_capabilities: Tuple[str, ...] = (),
+        observed_features: Tuple[str, ...] = (),
         replay_family_id: Optional[str] = None,
     ) -> Optional[EngineerReview]:
         """Record an authorized engineer review and promote validated local cases atomically."""
@@ -2438,6 +2540,10 @@ class DigitalTwinApp:
                 supporting_evidence_ids=supporting_evidence_ids,
                 fault_signature=fault_signature,
                 operating_regime=operating_regime,
+                machine_category=machine_category,
+                component_inventory=component_inventory,
+                sensor_capabilities=sensor_capabilities,
+                observed_features=observed_features,
                 replay_family_id=replay_family_id,
             )
             self.investigations.mark_reviewed(job_id=job_id, decision=review.decision)

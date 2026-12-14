@@ -1,0 +1,155 @@
+.reports-page {
+  display: grid;
+  gap: 14px;
+}
+
+.reports-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: #31323e;
+  border: 1px solid #ffffff12;
+}
+
+.reports-header h2 {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 32px);
+}
+
+.reports-header p {
+  margin: 6px 0 0;
+  color: #c4c1d1;
+  max-width: 68ch;
+}
+
+.reports-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.reports-controls select {
+  background: #24252d;
+  color: #f1eff8;
+  border: 1px solid #565562;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.reports-btn-primary {
+  background: #c2b3ff;
+  color: #211b36;
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reports-btn-secondary {
+  background: #3b3b48;
+  color: #f1eff8;
+  border: 1px solid #ffffff1a;
+  border-radius: 9px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+.reports-card,
+.reports-sheet {
+  padding: 20px;
+  border-radius: 14px;
+  background: #2b2c36;
+  border: 1px solid #ffffff12;
+  display: grid;
+  gap: 14px;
+}
+
+.reports-sheet-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid #ffffff16;
+  padding-bottom: 12px;
+}
+
+.reports-sheet-top h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.reports-sub {
+  margin: 4px 0 0;
+  color: #c4c1d1;
+  font-size: 13px;
+}
+
+.reports-decision-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #4a435d;
+  color: #f1e9ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reports-section h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: #c2b3ff;
+}
+
+.reports-section p,
+.reports-section li {
+  color: #f1eff8;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.reports-compact-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.reports-tech-details {
+  font-size: 13px;
+  color: #c4c1d1;
+}
+
+.reports-tech-details summary {
+  color: #c2b3ff;
+  cursor: pointer;
+}
+
+.reports-error {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid #ef4444;
+  color: #fecaca;
+}
+
+@media print {
+  .no-print,
+  .app-topbar,
+  .app-nav {
+    display: none !important;
+  }
+  .reports-sheet {
+    background: #fff;
+    color: #111;
+    border: 1px solid #ccc;
+  }
+  .reports-section p,
+  .reports-section li {
+    color: #111;
+  }
+}

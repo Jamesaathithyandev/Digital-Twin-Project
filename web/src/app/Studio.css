@@ -47,7 +47,9 @@
 .launch-simulation { padding:0 15px; background:#b7abfb; color:#211d34; }
 .launch-simulation:hover { background:#c9bfff; }
 .app-topbar .session-toggle-btn { width:34px; padding:0; background:#464458; color:#eeeafa; }
-.app-frame > .app-nav { padding:0; margin-top:clamp(64px,9vh,105px); gap:19px; }
+.app-frame > .app-nav { padding:0; margin-top:clamp(28px,5vh,64px); gap:10px; }
+.nav-group-label { font-size:9px; text-transform:uppercase; letter-spacing:.08em; color:#8f8ea4; margin-top:4px; text-align:center; }
+.topbar-context-pill { padding:5px 12px; border-radius:999px; background:#30313d; border:1px solid #ffffff16; color:#e5e2f5; font-size:12px; font-weight:500; }
 .app-frame > .app-nav .nav-tab-btn { font-size:10.5px; font-weight:500; color:#c4c3d1; }
 .nav-symbol { width:39px; height:39px; border:0; background:#353642; color:#dddae8; }
 .nav-tab-btn:is(:hover,.is-active) .nav-symbol { background:#e0dafd; color:#292538; }

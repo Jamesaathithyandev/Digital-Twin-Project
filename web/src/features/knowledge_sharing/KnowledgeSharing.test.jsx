@@ -236,4 +236,55 @@ describe('KnowledgeSharing Unit Tests', () => {
     });
     expect(screen.getByLabelText('Reviewed case').value).toBe('');
   });
+
+  it('displays plain-language helped vs withheld CVFKS compatibility examples for the active machine', async () => {
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      const s = String(url);
+      if (s.includes('/v1/local-cases')) {
+        return { ok: true, json: async () => ({ local_cases: [] }) };
+      }
+      if (s.includes('/v1/publications')) {
+        return { ok: true, json: async () => ({ publications: [] }) };
+      }
+      if (s.includes('/v1/exchange/examples')) {
+        return {
+          ok: true,
+          json: async () => ({
+            machine_id: 'machine-pump-drive-01',
+            machine_name: 'Coolant Pump #1',
+            available_features: ['rpm', 'temperature', 'vibration'],
+            helped_examples: [
+              {
+                case_id: 'sc-heat-1',
+                version: '1.0',
+                source_alias: 'Plant Partner B',
+                confirmed_cause: 'overheating',
+                action: 'Flushed cooling shroud',
+                outcome_summary: 'Settled at 64 C',
+                plain_reason: 'Compatible precedent from Plant Partner B: this machine shares the asset category and sensors.',
+              },
+            ],
+            withheld_examples: [
+              {
+                case_id: 'sc-vib-2',
+                version: '1.0',
+                source_alias: 'Heavy Stamping Partner',
+                confirmed_cause: 'bearing_degradation',
+                plain_reason: 'Withheld to prevent misdiagnosis: requires bearing_spectral_feature which this machine lacks.',
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: false, json: async () => ({}) };
+    });
+
+    render(<KnowledgeSharing sessionToken="tok-pub" selectedMachineId="machine-pump-drive-01" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ks-compatibility-comparison')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('ks-helped-examples')).toHaveTextContent(/Compatible precedent from Plant Partner B/i);
+    expect(screen.getByTestId('ks-withheld-examples')).toHaveTextContent(/Withheld to prevent misdiagnosis/i);
+  });
 });

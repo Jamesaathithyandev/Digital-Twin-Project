@@ -47,6 +47,15 @@ if (!(Test-LocalPort 5432)) {
     throw 'PostgreSQL is not reachable on 127.0.0.1:5432. Start PostgreSQL before launching the durable demo.'
 }
 
+# 1b. Ensure local Mosquitto MQTT broker on 127.0.0.1:1883 is accepting connections
+if (!(Test-LocalPort 1883) -and (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+    Start-Process -WindowStyle Hidden -FilePath 'wsl.exe' -ArgumentList '-u','root','sh','-c','mosquitto -d -p 1883 >/dev/null 2>&1 || true'
+    for ($i = 0; $i -lt 10; $i++) {
+        if (Test-LocalPort 1883) { break }
+        Start-Sleep -Milliseconds 300
+    }
+}
+
 # 2. Verify local Qwen runtime
 $runtimeDir = Join-Path $env:LOCALAPPDATA 'FactoryDemoAI'
 $modelServer = Join-Path $runtimeDir 'b13171/llama-server.exe'
@@ -63,7 +72,7 @@ if (!(Test-LocalPort 18441)) {
 
 # 3. Start durable PostgreSQL-backed backend (:8000), simulation bridge (:18442), and Vite UI (:5173)
 if (!(Test-LocalPort 8000)) {
-    Start-Process -WindowStyle Hidden -WorkingDirectory $PSScriptRoot -FilePath $pythonExe -ArgumentList '-m','digital_twin.run_local_server','--postgres'
+    Start-Process -WindowStyle Hidden -WorkingDirectory $PSScriptRoot -FilePath $pythonExe -ArgumentList '-m','digital_twin.run_local_server','--postgres','--mqtt'
 }
 if (!(Test-LocalPort 18442)) {
     Start-Process -WindowStyle Hidden -WorkingDirectory $PSScriptRoot -FilePath $pythonExe -ArgumentList '-m','digital_twin.classroom_server'

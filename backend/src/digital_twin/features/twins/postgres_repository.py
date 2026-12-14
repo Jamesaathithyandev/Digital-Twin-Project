@@ -20,7 +20,7 @@ class PostgresTwinRepository:
             rows = conn.execute(
                 """
                 SELECT channel, value, unit, observed_at, source_id, provenance,
-                       event_id, received_at, freshness
+                       event_id, received_at, freshness, quality
                 FROM twin_channel_snapshots
                 WHERE machine_id = %s AND run_scope = %s
                 ORDER BY channel ASC
@@ -40,6 +40,7 @@ class PostgresTwinRepository:
                 event_id=r[6],
                 received_at=r[7],
                 freshness=r[8],
+                quality=r[9] or "valid",
             )
             for r in rows
         }
@@ -54,9 +55,9 @@ class PostgresTwinRepository:
                 """
                 INSERT INTO twin_channel_snapshots (
                     machine_id, run_scope, channel, value, unit, observed_at,
-                    received_at, source_id, provenance, event_id, freshness
+                    received_at, source_id, provenance, event_id, freshness, quality
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (machine_id, run_scope, channel) DO UPDATE SET
                     value = EXCLUDED.value,
                     unit = EXCLUDED.unit,
@@ -65,7 +66,8 @@ class PostgresTwinRepository:
                     source_id = EXCLUDED.source_id,
                     provenance = EXCLUDED.provenance,
                     event_id = EXCLUDED.event_id,
-                    freshness = EXCLUDED.freshness
+                    freshness = EXCLUDED.freshness,
+                    quality = EXCLUDED.quality
                 """,
                 (
                     machine_id,
@@ -79,6 +81,7 @@ class PostgresTwinRepository:
                     snapshot.provenance,
                     snapshot.event_id,
                     snapshot.freshness,
+                    snapshot.quality,
                 ),
             )
         state = self.get_twin_state(machine_id, scope)

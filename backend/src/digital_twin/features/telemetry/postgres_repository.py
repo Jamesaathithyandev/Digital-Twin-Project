@@ -9,6 +9,7 @@ from digital_twin.app.db import PostgresDatabase
 from digital_twin.features.telemetry.service import (
     ChannelProfile,
     Observation,
+    TelemetryQualityIssue,
     validate_iso_timestamp,
 )
 
@@ -46,7 +47,7 @@ class PostgresTelemetryRepository:
             row = conn.execute(
                 """
                 SELECT event_id, source_id, machine_id, channel, value, unit,
-                       observed_at_raw, received_at_raw, provenance, run_scope, profile_version
+                       observed_at_raw, received_at_raw, provenance, run_scope, profile_version, quality
                 FROM telemetry_observations
                 WHERE source_id = %s AND run_scope = %s AND event_id = %s
                 """,
@@ -66,6 +67,7 @@ class PostgresTelemetryRepository:
             provenance=row[8],
             run_scope=row[9],
             profile_version=row[10],
+            quality=row[11] or "valid",
         )
 
     def add_observation(self, obs: Observation) -> None:
@@ -77,9 +79,9 @@ class PostgresTelemetryRepository:
                 INSERT INTO telemetry_observations (
                     source_id, run_scope, event_id, machine_id, channel, value, unit,
                     observed_at, received_at, observed_at_raw, received_at_raw,
-                    provenance, profile_version
+                    provenance, profile_version, quality
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     obs.source_id,
@@ -95,15 +97,79 @@ class PostgresTelemetryRepository:
                     obs.received_at,
                     obs.provenance,
                     obs.profile_version,
+                    obs.quality,
                 ),
             )
+
+    def add_quality_issue(self, issue: TelemetryQualityIssue) -> None:
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO telemetry_quality_issues (
+                    issue_id, source_id, machine_id, channel, quality, raw_value,
+                    unit, observed_at, recorded_at, reason, run_scope
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (issue_id) DO NOTHING
+                """,
+                (
+                    issue.issue_id,
+                    issue.source_id,
+                    issue.machine_id,
+                    issue.channel,
+                    issue.quality,
+                    issue.raw_value,
+                    issue.unit,
+                    issue.observed_at,
+                    issue.recorded_at,
+                    issue.reason,
+                    issue.run_scope,
+                ),
+            )
+
+    def list_quality_issues(
+        self,
+        machine_id: str,
+        *,
+        run_scope: str = "live",
+        limit: int = 20,
+    ) -> List[TelemetryQualityIssue]:
+        scope = run_scope or "live"
+        with self._db.transaction() as conn:
+            rows = conn.execute(
+                """
+                SELECT issue_id, source_id, machine_id, channel, quality, raw_value,
+                       unit, observed_at, recorded_at, reason, run_scope
+                FROM telemetry_quality_issues
+                WHERE machine_id = %s AND run_scope = %s
+                ORDER BY recorded_at DESC
+                LIMIT %s
+                """,
+                (machine_id, scope, max(1, limit)),
+            ).fetchall()
+        return [
+            TelemetryQualityIssue(
+                issue_id=r[0],
+                source_id=r[1],
+                machine_id=r[2],
+                channel=r[3],
+                quality=r[4],
+                raw_value=float(r[5]) if r[5] is not None else None,
+                unit=r[6],
+                observed_at=r[7],
+                recorded_at=r[8],
+                reason=r[9],
+                run_scope=r[10],
+            )
+            for r in rows
+        ]
 
     def list_observations(self) -> List[Observation]:
         with self._db.transaction() as conn:
             rows = conn.execute(
                 """
                 SELECT event_id, source_id, machine_id, channel, value, unit,
-                       observed_at_raw, received_at_raw, provenance, run_scope, profile_version
+                       observed_at_raw, received_at_raw, provenance, run_scope, profile_version, quality
                 FROM telemetry_observations
                 ORDER BY seq ASC
                 """
@@ -121,6 +187,7 @@ class PostgresTelemetryRepository:
                 provenance=r[8],
                 run_scope=r[9],
                 profile_version=r[10],
+                quality=r[11] or "valid",
             )
             for r in rows
         ]
@@ -139,7 +206,7 @@ class PostgresTelemetryRepository:
                 rows = conn.execute(
                     """
                     SELECT event_id, source_id, machine_id, channel, value, unit,
-                           observed_at_raw, received_at_raw, provenance, run_scope, profile_version
+                           observed_at_raw, received_at_raw, provenance, run_scope, profile_version, quality
                     FROM telemetry_observations
                     WHERE machine_id = %s
                       AND run_scope = %s
@@ -152,7 +219,7 @@ class PostgresTelemetryRepository:
                 rows = conn.execute(
                     """
                     SELECT event_id, source_id, machine_id, channel, value, unit,
-                           observed_at_raw, received_at_raw, provenance, run_scope, profile_version
+                           observed_at_raw, received_at_raw, provenance, run_scope, profile_version, quality
                     FROM telemetry_observations
                     WHERE machine_id = %s
                       AND run_scope = %s
@@ -173,6 +240,7 @@ class PostgresTelemetryRepository:
                 provenance=r[8],
                 run_scope=r[9],
                 profile_version=r[10],
+                quality=r[11] or "valid",
             )
             for r in rows
         ]

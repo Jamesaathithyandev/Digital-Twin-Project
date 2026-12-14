@@ -1,0 +1,19 @@
+#pragma once
+
+// Copy this file to config.h (kept out of version control) and fill real Wi-Fi & device credentials.
+#define DT_WIFI_SSID "YOUR_LOCAL_WIFI_SSID"
+#define DT_WIFI_PASSWORD "YOUR_LOCAL_WIFI_PASSWORD"
+#define DT_MQTT_BROKER_HOST "192.168.1.100"
+#define DT_MQTT_BROKER_PORT 1883
+#define DT_SOURCE_ID "esp32-bench-01"
+#define DT_MACHINE_ID "machine-esp32-bench-01"
+#define DT_SOURCE_CREDENTIAL "REPLACE_WITH_PROVISIONED_SOURCE_CREDENTIAL"
+#define DT_FIRMWARE_REVISION "esp32-fw-v1.0.0"
+#define DT_PROFILE_VERSION "1.0.0"
+
+// Optional channel enable toggles matching asset sensor wiring
+#define DT_ENABLE_TEMPERATURE 1
+#define DT_ENABLE_VIBRATION 1
+#define DT_ENABLE_PRESSURE 1
+#define DT_ENABLE_CURRENT 1
+#define DT_ENABLE_RPM 1

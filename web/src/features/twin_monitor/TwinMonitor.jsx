@@ -31,6 +31,13 @@ export const CHANNELS_CONFIG = {
     icon: '⚡',
     description: 'Motor supply line RMS current in amperes',
   },
+  pressure: {
+    key: 'pressure',
+    title: 'Discharge Pressure',
+    defaultUnit: 'bar',
+    icon: '🧭',
+    description: 'Manifold or line fluid discharge pressure in bar',
+  },
 };
 
 /**
@@ -298,7 +305,15 @@ export function TwinMonitor({
                       {config.icon}
                     </span>
                     <h3 id={`channel-title-${key}`} className="channel-title">
-                      {compact ? { rpm: 'Speed', temperature: 'Temperature', vibration: 'Vibration', current: 'Current' }[key] : config.title}
+                      {compact
+                        ? {
+                            rpm: 'Speed',
+                            temperature: 'Temperature',
+                            vibration: 'Vibration',
+                            current: 'Current',
+                            pressure: 'Pressure',
+                          }[key]
+                        : config.title}
                     </h3>
                   </div>
                   <span
@@ -306,6 +321,16 @@ export function TwinMonitor({
                     data-testid={`freshness-${key}`}
                   >
                     {compact && freshness === 'stale' ? 'Stale reading' : freshnessLabel}
+                  </span>
+                  <span
+                    className={`provenance-pill provenance-${hasValue ? (provenance === 'physical' ? 'measured' : 'simulated') : 'missing'}`}
+                    data-testid={`signal-origin-${key}`}
+                  >
+                    {hasValue
+                      ? provenance === 'physical'
+                        ? 'Measured'
+                        : 'Simulated'
+                      : 'Missing'}
                   </span>
                 </header>
 

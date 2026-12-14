@@ -50,6 +50,8 @@ def assemble_investigation_explanation(
             "evidence_ledger": [asdict(e) for e in finding.evidence_ledger],
             "limitations": list(finding.limitations),
             "citation_audit": dict(finding.citation_audit),
+            "agent_trace": [dict(step) for step in finding.agent_trace],
+            "stop_reason": finding.stop_reason,
         }
     elif result is not None:
         diag_block = {
@@ -67,6 +69,8 @@ def assemble_investigation_explanation(
             "evidence_ledger": [],
             "limitations": list(result.limitations),
             "citation_audit": {"total_cited": len(result.evidence_refs_used), "valid_cited": len(result.evidence_refs_used), "invalid_refs": [], "downgraded_claims": []},
+            "agent_trace": [],
+            "stop_reason": "",
         }
     else:
         diag_block = {
@@ -84,6 +88,8 @@ def assemble_investigation_explanation(
             "evidence_ledger": [],
             "limitations": [job.last_error] if job.last_error else [],
             "citation_audit": {"total_cited": 0, "valid_cited": 0, "invalid_refs": [], "downgraded_claims": []},
+            "agent_trace": [],
+            "stop_reason": "",
         }
 
     ext_block = external_assessment or {

@@ -3,8 +3,8 @@
 Supports nested transaction blocks via PostgreSQL SAVEPOINTs so cross-feature
 operations (e.g., telemetry write + twin projection, source binding + credential,
 baseline retirement + activation, worker job claiming) execute atomically.
-Reuses one connection per worker thread for fast local/server throughput while
-keeping independent PostgreSQL connections per concurrent thread.
+Maintains a bounded reusable connection pool so short-lived WSGI worker threads
+never exhaust PostgreSQL connection slots.
 """
 
 from __future__ import annotations
@@ -12,51 +12,86 @@ from __future__ import annotations
 import contextvars
 import threading
 from contextlib import contextmanager
-from typing import Iterator, List, Optional
+from typing import Iterator, List, Optional, Set
 
 import psycopg
+from psycopg import pq
 from psycopg.rows import tuple_row
 
 
 class PostgresDatabase:
-    """Thread/context-safe PostgreSQL connection & atomic transaction manager."""
+    """Thread/context-safe PostgreSQL connection pool & atomic transaction manager."""
 
-    def __init__(self, dsn: str) -> None:
+    def __init__(self, dsn: str, *, max_pool_size: int = 12) -> None:
         self._dsn = dsn
+        self._max_pool_size = max(1, int(max_pool_size))
         self._active_conn: contextvars.ContextVar[Optional[psycopg.Connection]] = (
             contextvars.ContextVar("digital_twin_pg_active_conn", default=None)
         )
-        self._local = threading.local()
-        self._all_conns: List[psycopg.Connection] = []
+        self._pool: List[psycopg.Connection] = []
+        self._in_use: Set[psycopg.Connection] = set()
+        self._closed = False
         self._lock = threading.Lock()
 
     @property
     def dsn(self) -> str:
         return self._dsn
 
-    def _get_thread_connection(self) -> psycopg.Connection:
-        conn: Optional[psycopg.Connection] = getattr(self._local, "conn", None)
-        if conn is not None and not conn.closed:
-            return conn
-        new_conn = psycopg.connect(self._dsn, autocommit=False, row_factory=tuple_row)
-        self._local.conn = new_conn
+    def _acquire_connection(self) -> psycopg.Connection:
         with self._lock:
-            self._all_conns.append(new_conn)
+            while self._pool:
+                conn = self._pool.pop()
+                if (
+                    not conn.closed
+                    and not getattr(conn, "broken", False)
+                    and conn.info.transaction_status == pq.TransactionStatus.IDLE
+                ):
+                    self._in_use.add(conn)
+                    return conn
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+        new_conn = psycopg.connect(self._dsn, autocommit=False, row_factory=tuple_row)
+        with self._lock:
+            self._in_use.add(new_conn)
         return new_conn
+
+    def _release_connection(self, conn: psycopg.Connection) -> None:
+        should_close = False
+        with self._lock:
+            self._in_use.discard(conn)
+            reusable = (
+                not self._closed
+                and not conn.closed
+                and not getattr(conn, "broken", False)
+                and conn.info.transaction_status == pq.TransactionStatus.IDLE
+                and len(self._pool) < self._max_pool_size
+            )
+            if reusable:
+                self._pool.append(conn)
+            else:
+                should_close = True
+        if should_close:
+            try:
+                if not conn.closed:
+                    conn.close()
+            except Exception:
+                pass
 
     def close(self) -> None:
         """Close all open PostgreSQL connections owned by this database instance."""
         with self._lock:
-            conns = list(self._all_conns)
-            self._all_conns.clear()
+            self._closed = True
+            conns = list(self._pool) + list(self._in_use)
+            self._pool.clear()
+            self._in_use.clear()
         for c in conns:
             try:
                 if not c.closed:
                     c.close()
             except Exception:
                 pass
-        if hasattr(self._local, "conn"):
-            self._local.conn = None
 
     @contextmanager
     def transaction(self) -> Iterator[psycopg.Connection]:
@@ -71,13 +106,14 @@ class PostgresDatabase:
                 yield existing
             return
 
-        conn = self._get_thread_connection()
+        conn = self._acquire_connection()
         token = self._active_conn.set(conn)
         try:
             with conn.transaction():
                 yield conn
         finally:
             self._active_conn.reset(token)
+            self._release_connection(conn)
 
     def connection_for_read(self):
         """Return ambient transaction context for consistent read queries."""

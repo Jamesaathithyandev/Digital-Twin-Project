@@ -58,6 +58,7 @@ export function FactoryOverview({
   apiBaseUrl = '',
   onActiveTwinChange,
   onOpenInvestigations,
+  onOpenAssistant,
 }) {
   const cleanToken = (sessionToken || '').trim();
 
@@ -301,6 +302,7 @@ export function FactoryOverview({
       floorLoading={floorLoading || factoriesLoading}
       onTwinDataLoaded={handleTwinLoaded}
       onOpenInvestigations={onOpenInvestigations}
+      onOpenAssistant={onOpenAssistant}
       onOpenMachine={isEquipmentFocused ? undefined : setFocusedEquipmentId}
     />
   );

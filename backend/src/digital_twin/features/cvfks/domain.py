@@ -134,6 +134,7 @@ class CvfksEvaluationResult:
                     "failed_checks": list(d.failed_checks),
                     "reasons": list(d.reasons),
                     "reason": "; ".join(d.reasons) if d.reasons else None,
+                    "plain_reason": explain_cvfks_decision_plainly(d),
                     "score": d.score,
                     "components": {
                         "M": d.m_score,
@@ -148,3 +149,40 @@ class CvfksEvaluationResult:
             ],
             "fallback_reason": self.fallback_reason,
         }
+
+
+def explain_cvfks_decision_plainly(decision: CandidateDecisionRecord) -> str:
+    """Translate technical CVFKS admission/withholding rules into plain language for engineers."""
+    cause = (decision.confirmed_cause or "fault").replace("_", " ")
+    cleaned_reasons = "; ".join(r.strip().rstrip(".") for r in decision.reasons if r and r.strip())
+    if decision.outcome == "admitted":
+        score_txt = f" (compatibility {decision.score:.2f})" if decision.score is not None else ""
+        return (
+            f"Compatible precedent from {decision.source_alias}{score_txt}: this machine shares the "
+            f"asset category, operating regime, and required sensor capabilities to inform {cause} checks."
+        )
+    if (
+        any(fc in ("missing_critical_feature", "unknown_critical_data", "missing_feature") for fc in decision.failed_checks)
+        or "critical feature" in cleaned_reasons.lower()
+        or "missing feature" in cleaned_reasons.lower()
+    ):
+        joined = cleaned_reasons or "a required diagnostic feature is missing"
+        return (
+            f"Withheld to prevent misdiagnosis: {decision.source_alias}'s {cause} precedent requires "
+            f"additional sensing ({joined}), which this machine lacks."
+        )
+    if decision.failed_checks:
+        joined = cleaned_reasons or ", ".join(decision.failed_checks)
+        return f"Withheld from {decision.source_alias}: {joined}."
+    if decision.outcome == "below_threshold":
+        score_txt = f"{decision.score:.2f}" if decision.score is not None else "low"
+        return (
+            f"Not admitted ({score_txt} compatibility score): telemetry regime or failure pattern from "
+            f"{decision.source_alias} is too distant for safe transfer."
+        )
+    return (
+        f"Recognized as valid ({decision.score:.2f} compatibility) from {decision.source_alias}, "
+        "held in reserve due to candidate admission cap."
+        if decision.score is not None
+        else f"Not admitted from {decision.source_alias}."
+    )

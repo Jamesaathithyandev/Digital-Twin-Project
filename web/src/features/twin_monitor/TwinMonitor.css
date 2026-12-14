@@ -303,3 +303,14 @@
 .twin-monitor--compact .freshness--stale { color: #f9d6a0; background: #352c26; border-color: #655446; }
 .twin-monitor--compact .freshness--awaiting { color: #ced8e9; background: #27354c; }
 .reading-freshness-note { color: #e1c79f; }
+.provenance-pill {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+.provenance-measured { color: #5eead4; background: rgba(20, 184, 166, 0.14); border-color: rgba(45, 212, 191, 0.35); }
+.provenance-simulated { color: #d8ceff; background: rgba(181, 169, 251, 0.14); border-color: rgba(181, 169, 251, 0.32); }
+.provenance-missing { color: #94a3b8; background: rgba(148, 163, 184, 0.1); }

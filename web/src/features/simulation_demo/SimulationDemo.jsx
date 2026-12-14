@@ -8,6 +8,7 @@ const SIGNALS = [
   ['temperature', 'Temperature', '°C', 60, 92],
   ['vibration', 'Vibration', 'm/s²', 1.5, 8],
   ['current', 'Current', 'A', 8, 52],
+  ['pressure', 'Pressure', 'bar', 4.0, 8.0],
 ];
 
 const DEFAULT_SCENARIOS = [
@@ -18,6 +19,7 @@ const DEFAULT_SCENARIOS = [
   { id: 'bearing', label: 'Bearing degradation', fault_code: 'FLT-004', supported: true, unavailable_reason: null, summary: 'Progressive aggregate RMS vibration elevation overlapping imbalance in RMS-only monitoring.' },
   { id: 'dropout', label: 'Sensor dropout', fault_code: 'FLT-005', supported: true, unavailable_reason: null, summary: 'Intermittent 5-second temperature gap leaving 5/10 samples in the final window.' },
   { id: 'stall', label: 'Motor stall', fault_code: 'FLT-006', supported: true, unavailable_reason: null, summary: 'Rotor lock dropping speed to 0 RPM while supply current spikes sharply.' },
+  { id: 'pressure_drop', label: 'Discharge pressure drop / seal leak', fault_code: 'FLT-007', supported: false, unavailable_reason: 'Requires pressure and rpm telemetry', summary: 'Manifold discharge pressure drops below 6.0 bar under nominal rotational speed.' },
 ];
 
 function groupByTime(readings) {
@@ -508,6 +510,21 @@ export function SimulationDemo({
                 ? `Alert: ${frame.values.temperature} °C is above 75 °C.`
                 : `No alert: ${frame.values.temperature} °C is within 75 °C.`}
           </p>
+          {frames.length > 1 && (
+            <div className="demo-what-changed" data-testid="sim-what-changed" style={{ marginTop: 8, fontSize: 12.5, color: 'var(--quiet)' }}>
+              <strong>What changed vs start:</strong>{' '}
+              {SIGNALS.filter(([k]) => !permittedSet || permittedSet.has(k))
+                .map(([key, label, unit]) => {
+                  const startVal = frames[0]?.values?.[key];
+                  const curVal = frame.values?.[key];
+                  if (startVal == null || curVal == null) return `${label}: —`;
+                  const delta = Number((curVal - startVal).toFixed(2));
+                  const sign = delta > 0 ? `+${delta}` : `${delta}`;
+                  return `${label} ${sign} ${unit}`;
+                })
+                .join(' · ')}
+            </div>
+          )}
           <p className="ir-meta-note" style={{ marginTop: 8, fontSize: 12 }}>
             Simulated readings stay isolated inside <code>{activeAnalysis ? activeAnalysis.run_scope : 'sim-<run_id>'}</code> and never overwrite live twin telemetry.
           </p>

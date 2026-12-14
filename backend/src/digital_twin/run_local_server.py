@@ -207,6 +207,33 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
     )
     app.approve_document_revision(doc_rev.revision_id, session_token=token1)
 
+    # Seed approved Historical Incident Report & Maintenance Log so all 4 diagram document types exist in library
+    inc_rev = app.register_document_revision(
+        document_id="doc-lathe-incident-2026",
+        tenant_id=org1_id,
+        title="Historical Incident Report · Spindle Cooling Airflow Restriction",
+        source_type="incident_report",
+        revision="1.0",
+        revision_id="rev-lathe-inc-1",
+        approve=False,
+        applicable_factory_ids=("factory-machining-north",),
+        applicable_machine_ids=(machine1_id,),
+        session_token=token1,
+    )
+    app.add_document_passage(
+        revision_id=inc_rev.revision_id,
+        heading="Incident Summary · Coolant Louver Lint Clog",
+        section_locator="Incident #INC-2026-09",
+        text=(
+            "Operator observed gradual spindle housing rise to 78 C over 12 minutes while supply current stayed at 9.4 A. "
+            "Clearing cooling intake mesh restored nominal 64 C operating temperature within 6 minutes."
+        ),
+        channel_tags=("temperature", "rpm"),
+        passage_id="pas-inc-cooling-01",
+        session_token=token1,
+    )
+    app.approve_document_revision(inc_rev.revision_id, session_token=token1)
+
     # Seed historical overheating episode BEFORE current live snapshot (preserves Stage 03 live twin values)
     hist_start = now - timedelta(minutes=30)
     for sec in range(9):
@@ -440,7 +467,7 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
         source_id="sensor-comp-02",
         machine_id=machine_comp_id,
         source_type="simulated",
-        permitted_channels=("rpm", "temperature", "vibration", "current"),
+        permitted_channels=("rpm", "temperature", "vibration", "current", "pressure"),
         session_token=token1,
         credential="cred-comp-02",
     )
@@ -482,6 +509,15 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
             observed_at=ts_comp,
             credential="cred-comp-02",
         )
+        app.ingest_reading(
+            event_id=f"evt-comp-press-{idx}",
+            source_id="sensor-comp-02",
+            channel="pressure",
+            value=6.4 + idx * 0.09,
+            unit="bar",
+            observed_at=ts_comp,
+            credential="cred-comp-02",
+        )
     # Last compressor sample intentionally > 3s old so it genuinely exhibits 'stale' telemetry
     comp_stale = (now - timedelta(seconds=18)).strftime("%Y-%m-%dT%H:%M:%SZ")
     for ch, val, unit in (
@@ -489,6 +525,7 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
         ("temperature", 73.5, "°C"),
         ("vibration", 5.2, "m/s²"),
         ("current", 11.8, "A"),
+        ("pressure", 7.1, "bar"),
     ):
         app.ingest_reading(
             event_id=f"evt-comp-{ch}-last",
@@ -499,6 +536,18 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
             observed_at=comp_stale,
             credential="cred-comp-02",
         )
+
+    # 3c-phys. Physical MQTT-ready ESP32 bench rig (awaiting hardware/MQTT frames initially)
+    machine_esp_id = "machine-esp32-bench-01"
+    app.register_machine(machine_esp_id, org1_id, "ESP32 Bench Motor #1", session_token=token1)
+    app.bind_source(
+        source_id="esp32-bench-01",
+        machine_id=machine_esp_id,
+        source_type="physical",
+        permitted_channels=("temperature", "vibration", "pressure", "current", "rpm"),
+        session_token=token1,
+        credential="cred-esp32-bench-01",
+    )
 
     # 3c. Seed remaining Multi-Factory Demo Floor Layouts for Motor Corp
     app.register_floor_equipment(
@@ -556,6 +605,21 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
             "Illustrative production transfer conveyor line across Zone C. No telemetry source or digital twin is connected."
         ),
         is_illustrative=True,
+        session_token=token1,
+    )
+    app.register_floor_equipment(
+        "eq-esp32-bench-01",
+        f_mach.factory_id,
+        "ESP32 Bench Motor #1 (MQTT)",
+        "motor",
+        "zone-spindle",
+        pos_x=1.6,
+        pos_y=5.6,
+        twin_machine_id=machine_esp_id,
+        twin_role_note=(
+            "Physical-provenance ESP32/MQTT bench twin (esp32-bench-01) supporting temperature, vibration, pressure, current, and RPM. Awaiting real physical rig or local MQTT fixture."
+        ),
+        is_illustrative=False,
         session_token=token1,
     )
 
@@ -634,6 +698,32 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
         session_token=token1,
     )
 
+    log_rev = app.register_document_revision(
+        document_id="doc-comp-maint-log",
+        tenant_id=org1_id,
+        title="Maintenance Log · Compressor #2 Pressure & Seal Check",
+        source_type="maintenance_log",
+        revision="1.0",
+        revision_id="rev-comp-log-1",
+        approve=False,
+        applicable_factory_ids=("factory-utilities-west",),
+        applicable_machine_ids=(machine_comp_id,),
+        session_token=token1,
+    )
+    app.add_document_passage(
+        revision_id=log_rev.revision_id,
+        heading="Manifold Pressure & Discharge Inspection",
+        section_locator="Log Entry #2026-11",
+        text=(
+            "Baseline air discharge pressure measured 6.8 to 7.1 bar under nominal 1480 RPM speed. "
+            "Drop below 6.0 bar or elevated vibration above 6.0 m/s^2 warrants unloader valve and bearing inspection."
+        ),
+        channel_tags=("pressure", "vibration"),
+        passage_id="pas-comp-log-01",
+        session_token=token1,
+    )
+    app.approve_document_revision(log_rev.revision_id, session_token=token1)
+
     # 4. Organization 2 setup (Foreign Corp)
     org2_id = "org_foreign_corp"
     app.register_organization(org2_id, "Foreign Corp")
@@ -676,6 +766,15 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
         is_illustrative=False,
         session_token=token2,
     )
+    app.bind_source(
+        source_id="sensor-foreign-02",
+        machine_id=machine2_id,
+        source_type="simulated",
+        permitted_channels=("rpm", "temperature", "vibration", "current"),
+        session_token=token2,
+        credential="cred-foreign-02",
+    )
+    _seed_foreign_partner_exchange_examples(app, now, token2)
 
     # 5. Organization 3 setup (Empty Corp with 0 machines)
     org3_id = "org_empty_corp"
@@ -687,6 +786,159 @@ def seed_demo_data(app: DigitalTwinApp) -> None:
 
     token3 = "token-admin-empty"
     _seed_fixed_session(app, "admin-03", "admin3@emptycorp.com", "Admin EmptyCorp", token3, now)
+
+
+def _seed_foreign_partner_exchange_examples(
+    app: DigitalTwinApp, now: datetime, token2: str
+) -> None:
+    """Idempotently seed two Foreign Corp partner shared cases for CVFKS helped vs withheld showcase."""
+    org2_id = "org_foreign_corp"
+    machine2_id = "machine-foreign-02"
+    if app.assets.get_machine(machine2_id) is None or app.exchange._repo.list_cases(
+        owner_tenant_id=org2_id
+    ):
+        return
+    if app.assets.get_binding("sensor-foreign-02") is None:
+        app.bind_source(
+            "sensor-foreign-02",
+            machine_id=machine2_id,
+            source_type="simulated",
+            permitted_channels=("rpm", "temperature", "vibration", "current"),
+            session_token=token2,
+            credential="cred-foreign-02",
+        )
+    cutoff_iso = (now + timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fc_t0 = now - timedelta(days=3)
+    for idx_fc in range(6):
+        ts_fc = (fc_t0 + timedelta(seconds=idx_fc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        app.ingest_reading(
+            event_id=f"evt-fc-heat-{idx_fc}",
+            source_id="sensor-foreign-02",
+            channel="temperature",
+            value=79.0 + idx_fc * 0.3,
+            unit="°C",
+            observed_at=ts_fc,
+            run_scope="fc-hist-heat",
+            credential="cred-foreign-02",
+        )
+    fc_w_heat = app.build_evidence_window(
+        machine_id=machine2_id,
+        start_time=fc_t0.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        end_time=(fc_t0 + timedelta(seconds=10)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        cutoff_time=cutoff_iso,
+        run_scope="fc-hist-heat",
+        channel="temperature",
+        session_token=token2,
+    )
+    fc_job_heat = app.create_investigation_job(
+        window=fc_w_heat,
+        session_token=token2,
+        idempotency_key="seed-fc-heat-job-01",
+        variant="C",
+        job_id="job-seed-fc-heat-01",
+    )
+    app.create_investigation_worker().run_next(tenant_id=org2_id, job_id=fc_job_heat.job_id)
+    app.submit_investigation_review(
+        fc_job_heat.job_id,
+        decision="corrected",
+        corrected_cause="overheating",
+        rationale="Cooling air intake lint blockage cleared after housing overheating.",
+        fault_signature="Sustained stator housing temperature above 79 C at nominal speed",
+        operating_regime="nominal",
+        machine_category="induction_motor",
+        component_inventory=("stator", "rotor", "bearing"),
+        sensor_capabilities=("temperature", "vibration", "rpm"),
+        observed_features=("temperature",),
+        session_token=token2,
+    )
+    app.record_intervention_outcome(
+        fc_job_heat.job_id,
+        intervention_taken="Cleared intake cooling mesh and flushed shroud",
+        observed_result="Housing temperature stabilized at 64.5 C",
+        resolved_fault=True,
+        session_token=token2,
+    )
+    fc_cases = app.list_validated_local_cases(session_token=token2) or []
+    fc_heat_lc = next(c for c in fc_cases if c.source_incident_id == fc_job_heat.job_id)
+    prev_fc_h = app.create_publication_preview(
+        fc_heat_lc.case_id,
+        version=fc_heat_lc.version,
+        audience_scope="all_participants",
+        override_critical_features=("temperature",),
+        session_token=token2,
+    )
+    app.approve_and_publish_case(
+        prev_fc_h.preview_id,
+        expected_digest=prev_fc_h.preview_digest,
+        source_alias="Plant Partner B",
+        session_token=token2,
+    )
+
+    fc_t1 = now - timedelta(days=2)
+    for idx_fc in range(6):
+        ts_fc = (fc_t1 + timedelta(seconds=idx_fc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        app.ingest_reading(
+            event_id=f"evt-fc-vib-{idx_fc}",
+            source_id="sensor-foreign-02",
+            channel="vibration",
+            value=7.4 + idx_fc * 0.1,
+            unit="m/s²",
+            observed_at=ts_fc,
+            run_scope="fc-hist-vib",
+            credential="cred-foreign-02",
+        )
+    fc_w_vib = app.build_evidence_window(
+        machine_id=machine2_id,
+        start_time=fc_t1.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        end_time=(fc_t1 + timedelta(seconds=10)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        cutoff_time=cutoff_iso,
+        run_scope="fc-hist-vib",
+        channel="vibration",
+        session_token=token2,
+    )
+    fc_job_vib = app.create_investigation_job(
+        window=fc_w_vib,
+        session_token=token2,
+        idempotency_key="seed-fc-vib-job-02",
+        variant="C",
+        job_id="job-seed-fc-vib-02",
+    )
+    app.create_investigation_worker().run_next(tenant_id=org2_id, job_id=fc_job_vib.job_id)
+    app.submit_investigation_review(
+        fc_job_vib.job_id,
+        decision="corrected",
+        corrected_cause="bearing_degradation",
+        rationale="Verified outer-race ball bearing spalling via high-frequency envelope spectrum.",
+        fault_signature="Elevated radial vibration with 9.1 kHz outer-race spectral harmonic peak",
+        operating_regime="nominal",
+        machine_category="induction_motor",
+        component_inventory=("stator", "rotor", "bearing"),
+        sensor_capabilities=("vibration", "temperature", "rpm"),
+        observed_features=("vibration", "bearing_spectral_feature"),
+        session_token=token2,
+    )
+    app.record_intervention_outcome(
+        fc_job_vib.job_id,
+        intervention_taken="Replaced drive-end ball bearing",
+        observed_result="Eliminated 9.1 kHz outer-race spectral harmonic",
+        resolved_fault=True,
+        session_token=token2,
+    )
+    fc_cases2 = app.list_validated_local_cases(session_token=token2) or []
+    fc_vib_lc = next(c for c in fc_cases2 if c.source_incident_id == fc_job_vib.job_id)
+    prev_fc_v = app.create_publication_preview(
+        fc_vib_lc.case_id,
+        version=fc_vib_lc.version,
+        audience_scope="all_participants",
+        override_critical_features=("vibration", "bearing_spectral_feature"),
+        session_token=token2,
+    )
+    app.approve_and_publish_case(
+        prev_fc_v.preview_id,
+        expected_digest=prev_fc_v.preview_digest,
+        source_alias="Heavy Stamping Partner",
+        session_token=token2,
+    )
 
 
 def _refresh_demo_sessions(app: DigitalTwinApp) -> None:
@@ -701,6 +953,7 @@ def _refresh_demo_sessions(app: DigitalTwinApp) -> None:
     for uid, email, name, tok in demo_tokens:
         if app.identity._repo.get_user(uid) is not None:
             _seed_fixed_session(app, uid, email, name, tok, now)
+    _seed_foreign_partner_exchange_examples(app, now, "token-admin-foreign")
 
 
 def create_seeded_app(*, use_postgres: bool = False, database_url: str | None = None) -> DigitalTwinHttpApp:
@@ -721,11 +974,33 @@ def create_seeded_app(*, use_postgres: bool = False, database_url: str | None = 
 def main() -> None:
     """Run local backend server on 127.0.0.1:8000."""
     if "--help" in sys.argv or "-h" in sys.argv:
-        print("Usage: python -m digital_twin.run_local_server [--postgres]")
-        print("  --postgres  Persist state in DIGITAL_TWIN_DATABASE_URL (auto-applies migrations 001..009).")
+        print("Usage: python -m digital_twin.run_local_server [--postgres] [--mqtt]")
+        print("  --postgres  Persist state in DIGITAL_TWIN_DATABASE_URL (auto-applies migrations 001..011).")
+        print("  --mqtt      Start local Mosquitto MQTT telemetry subscriber bridge (127.0.0.1:1883).")
         return
     use_pg = "--postgres" in sys.argv
+    use_mqtt = "--mqtt" in sys.argv or os.environ.get("DIGITAL_TWIN_MQTT_ENABLED") == "1"
     http_app = create_seeded_app(use_postgres=use_pg)
+
+    mqtt_bridge = None
+    if use_mqtt:
+        from digital_twin.features.telemetry.mqtt_ingestor import MqttTelemetryBridge
+
+        broker_host = os.environ.get("DIGITAL_TWIN_MQTT_HOST", "127.0.0.1")
+        broker_port = int(os.environ.get("DIGITAL_TWIN_MQTT_PORT", "1883"))
+        mqtt_bridge = MqttTelemetryBridge(
+            http_app.app, broker_host=broker_host, broker_port=broker_port
+        )
+        try:
+            connected = mqtt_bridge.start(connect_timeout=3.0)
+            print(
+                f"MQTT subscriber {'connected' if connected else 'connecting'} at {broker_host}:{broker_port}",
+                file=sys.stderr,
+            )
+        except Exception as exc:
+            print(f"MQTT bridge startup warning ({broker_host}:{broker_port}): {exc}", file=sys.stderr)
+            mqtt_bridge = None
+
     port = int(os.environ.get("DIGITAL_TWIN_PORT", "8000"))
     host = "127.0.0.1"
     server = make_server(
@@ -740,6 +1015,8 @@ def main() -> None:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nStopping backend server...", file=sys.stderr)
+        if mqtt_bridge is not None:
+            mqtt_bridge.stop()
         server.server_close()
 
 

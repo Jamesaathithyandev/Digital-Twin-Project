@@ -48,6 +48,7 @@ export function InvestigationReview({
   initialJobId = null,
   onReviewSubmitted,
   onOpenKnowledgeSharing,
+  onOpenReport,
 }) {
   const cleanMachineId = (machineId || '').trim();
   const cleanSessionToken = (sessionToken || '').trim();
@@ -488,24 +489,35 @@ export function InvestigationReview({
             <div className="ir-panel" hidden={section!=='evidence'}>
               <div className="ir-section-card" data-testid="ir-original-finding">
                 <div className="ir-card-header-row">
-                  <h3>Original finding</h3>
-                  <span
-                    className={`ir-badge ir-badge-uncertainty-${orig.uncertainty}`}
-                    data-testid="ir-uncertainty"
-                  >
-                    Uncertainty: {orig.uncertainty}
-                  </span>
+                  <h3>1. What happened &amp; 2. AI Suspected cause</h3>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span className="ir-badge">AI Interpretation · Advisory</span>
+                    <span
+                      className={`ir-badge ir-badge-uncertainty-${orig.uncertainty}`}
+                      data-testid="ir-uncertainty"
+                    >
+                      Uncertainty: {orig.uncertainty}
+                    </span>
+                  </div>
                 </div>
                 <p className="ir-leading-cause" data-testid="ir-leading-cause">
-                  <strong>Likely cause:</strong>{' '}
+                  <strong>Suspected cause:</strong>{' '}
                   {orig.leading_cause ? orig.leading_cause.replaceAll('_', ' ') : 'unresolved (human inspection required)'}
-                </p>
-                <p className="ir-meta-note">
-                  Model: <code>{orig.model_version || 'n/a'}</code>
-                  {orig.model_is_substitute ? ' · Demo model' : ''}
                 </p>
                 {orig.uncertainty_reason && (
                   <p className="ir-reason-text">{orig.uncertainty_reason}</p>
+                )}
+                {onOpenReport && (
+                  <p style={{ margin: '6px 0' }}>
+                    <button
+                      type="button"
+                      className="ir-btn-secondary"
+                      data-testid="ir-open-report-btn"
+                      onClick={() => onOpenReport(activeJob.job_id)}
+                    >
+                      Open maintenance report
+                    </button>
+                  </p>
                 )}
 
                 {orig.hypotheses && orig.hypotheses.length > 0 && (
@@ -527,6 +539,11 @@ export function InvestigationReview({
                           {hyp.missing_measurements && hyp.missing_measurements.length > 0 && (
                             <p className="ir-missing-warn" data-testid="ir-missing-measurements">
                               Missing measurements: {hyp.missing_measurements.join(', ')}
+                            </p>
+                          )}
+                          {hyp.conflicting_evidence_ids && hyp.conflicting_evidence_ids.length > 0 && (
+                            <p className="ir-meta-note" data-testid="ir-conflicting-evidence">
+                              Conflicting / contradicting evidence: {hyp.conflicting_evidence_ids.join(', ')}
                             </p>
                           )}
                           {hyp.supporting_evidence_ids && hyp.supporting_evidence_ids.length > 0 && (
@@ -604,9 +621,11 @@ export function InvestigationReview({
               </div>
 
               <details className="ir-section-card ir-context-disclosure" data-testid="ir-context-card">
-                <summary>Reading and investigation details</summary>
+                <summary>Technical details</summary>
                 <dl className="ir-dl">
                   <div><dt>Investigation ID</dt><dd>{activeJob.job_id}</dd></div>
+                  <div><dt>AI Model / Prompt</dt><dd><code>{orig.model_version || 'n/a'}</code> ({orig.prompt_version || 'v1'})</dd></div>
+                  {orig.stop_reason && <div><dt>Workflow stop reason</dt><dd><code>{orig.stop_reason}</code></dd></div>}
                   <div>
                     <dt>Measurement / run</dt>
                     <dd>
@@ -643,6 +662,12 @@ export function InvestigationReview({
                       </dd>
                     </div>
                   )}
+                  {(orig.agent_trace || []).length > 0 && (
+                    <div>
+                      <dt>Multi-agent steps</dt>
+                      <dd>{orig.agent_trace.map((st) => `${st.step_index}.${st.role}`).join(' → ')}</dd>
+                    </div>
+                  )}
                 </dl>
               </details>
 
@@ -665,7 +690,7 @@ export function InvestigationReview({
                         <strong>
                           {d.case_id} v{d.case_version}
                         </strong>{' '}
-                        — {d.status} ({d.reason || `score ${d.score}`})
+                        — {d.status} ({d.plain_reason || d.reason || `score ${d.score}`})
                         {d.failed_checks && d.failed_checks.length > 0 && (
                           <div className="ir-missing-warn">
                             Failed checks: {d.failed_checks.join(', ')}
@@ -712,7 +737,10 @@ export function InvestigationReview({
             {/* Column 2: Human Review Decision, History & Outcomes */}
             <div className="ir-panel" hidden={section!=='review'}>
               <div className="ir-section-card" data-testid="ir-review-summary">
-                <h3>Engineer’s decision</h3>
+                <div className="ir-card-header-row">
+                  <h3>4. Engineer’s decision</h3>
+                  <span className="ir-badge">Authoritative Human Sign-off</span>
+                </div>
                 <p data-testid="ir-current-decision">
                   <strong>Current Decision:</strong> {reviewState.current_decision}
                   {reviewState.final_cause ? ` (${reviewState.final_cause})` : ''}

@@ -717,3 +717,25 @@ All three defects recorded in [College Prototype Verification Retest](College_Pr
 ### Chrome demo verification complete · 14 December 2026
 
 The real-browser retest exposed a stale case version after an outcome. Fixed the investigation explanation to return the currently validated version while preserving the original review. Chrome verified both sharing handoffs, private publication, RAG citation, selection changes, retries and restart persistence. Backend 387/387, frontend 47/47 and production build passed. See the final section of the [verification report](College_Prototype_Verification_Retest.md).
+
+### Full Local Maintenance Decision-Support Upgrade & Empirical Paper Study (Checkpoints U1–U7) · 15 December 2026
+
+Upgraded the repository per the target multi-agent Cognitive Digital Twin architecture (local-only stack; AWS explicitly excluded) and completed empirical evaluation on live `Qwen2.5-1.5B-Instruct`:
+
+1. **Physical Telemetry, ESP32 Firmware & WSL Mosquitto MQTT (U2)**:
+   - Added 5-channel `pressure` (`bar`) and non-valid `quality` fault auditing (`migrations/010_telemetry_quality_pressure_and_mqtt.sql`), `MqttTelemetryBridge` (`features/telemetry/mqtt_ingestor.py`), `hardware/mqtt/mosquitto.conf`, and `hardware/mqtt_publisher_fixture.py`.
+   - Implemented and compiled PlatformIO ESP32 firmware under `hardware/esp32_firmware/` (`pio run`: RAM 16.0%, Flash 59.7%, `firmware.elf` / `firmware.bin` built). Physical bench sensor wiring remains tracked separately as **`PENDING_HARDWARE_RIG`**.
+2. **All Four Knowledge Types, Multi-Agent Coordination, Assistant, Reports & CVFKS Plains (U3–U4)**:
+   - Extended Knowledge Library to `manual`, `sop`, `incident_report`, and `maintenance_log` with `retrieval_reason` explanations and historical `v1.0` citation preservation across `v2.0` revisions.
+   - Implemented formal 6-role coordinated multi-agent engine (`features/diagnosis/agent_engine.py`, `migrations/011_agent_traces_and_calibration.sql`, bounded `MAX_AGENT_HANDOFFS = 4`, `/v1/agents/contracts`), fixed physical channel symptom triage in `worker.py` across all run scopes, replaced thread-local PG connections with bounded pooling in `app/db.py`, added `POST /v1/assistant/ask`, `GET /v1/investigations/{id}/report` (`json|md|html`), `GET /v1/exchange/examples`, and idempotent partner example seeding on existing DBs (`run_local_server.py`).
+3. **Engineer-Centered React UI Redesign (U5)**:
+   - Reorganized workspace into left-rail **Factory Overview** -> **Knowledge Library** -> **Fault Simulation** (`What changed vs start` delta strip + `pressure`) -> **Case Files / Investigations** (Observations vs AI vs Engineer labels + `Technical details` toggle) -> **Assistant** -> **Reports** -> **Shared Cases** (`CVFKS` helped vs withheld explainer), applying HRMS / Cafe POS hierarchy & provenance pill patterns.
+4. **Live Local `Qwen2.5-1.5B` Benchmark & Paper Evidence (U6)**:
+   - Froze `evaluation/protocols/qwen_eval_protocol_v1.json` separately from `evaluation/results/archive_pilot_v1/`.
+   - Tuned System B on `dev` (`z >= 4.0`) and evaluated frozen `held_out` (`F1 = 0.974`, `19/20` thermal recall, `0` healthy FP/hr vs fixed `80 °C` System A `F1 = 0.621`).
+   - Evaluated paired episodes on live `qwen-college`: `Single_Qwen` **31.7% (19/60)**, `C_Coordinated` **65.0% (39/60)** (`+33.33 pp`, `p = 2e-06`, `1.32` mean calls), `D1_Coordinated` **65.0% (39/60)**, `D2_Coordinated` **68.3% (41/60)** overall and **75.9% (41/54)** resolved (`10.0%` honest abstention; **83.3% vs 66.7%** in `compatible_precedent`), while reporting `FLT-002` overload (`0/10`), `D2` recommendation caution (`40.0%`), and uncalibrated `1.5B` bin collapse (`low=0, moderate=0`) transparently. Generated figures (`fig1..3.png`) and tables (`paper_tables.md/.tex`) via `evaluation.runners.generate_paper_assets`, documented `Paper_Claims_Table.md`, and formalized human usability protocol in `UI_Evaluation_Study_Protocol.md` (**`PENDING_HUMAN_PARTICIPANTS`**).
+5. **Final Verification & Local Stack Readiness (U7)**:
+   - Added end-to-end Postgres + Mosquitto MQTT + HTTP Qwen stub/outage + restart retention acceptance test (`tests/acceptance/test_full_local_release_acceptance.py`).
+   - Updated `Start-CollegeDemo.ps1` to launch WSL Mosquitto `:1883` and pass `--mqtt` alongside `--postgres`, verified live `/v1/agents/contracts` (`ROLES=6`), `/v1/exchange/examples` (`HELPED=1`, `WITHHELD=1`), twin endpoint (`UI=200`), and completed final post-edit checks (counts recorded in final run verification).
+   - Host Chrome remote debugging (`C:\Users\Hp\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`) remained disabled on host Chrome, so automated browser screenshots were recorded as blocked rather than bypassed.
+

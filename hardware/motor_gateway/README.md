@@ -8,8 +8,12 @@ Implements the software gateway adapter and `POST /v1/telemetry` ingestion contr
 - **Provenance & Tenant Isolation (`HW-05`)**: Bound `physical` sources preserve `provenance="physical"` separately from `"simulated"` and `"replay"` histories; wrong-machine or cross-tenant writes return generic `403 Ingestion access denied`.
 - **Capability Disclosure (`HW-07`)**: Aggregate vibration profiles omit `bearing_spectral_feature`, triggering CVFKS D2 withholding rather than assuming unmeasured spectral data.
 
-## Physical Pilot Blocker Status (CDT-DOC-014 §§5–7)
-Physical rig assembly (`HW-01`), live energized sensor calibration, and final physical sign-off (`HW-08`) are **blocked** in this software-only environment pending:
-1. Procurement approval and physical delivery of motor, driver, controller, sensors, and protective guard fixtures (§6).
-2. Supervisor pre-energization safety review and independent local emergency stop verification (`HW-01`).
-3. Rest/nominal physical reference calibration records (`§5`, `HW-08`).
+## Physical Pilot Blocker Status & Three-Tier Verification (CDT-DOC-014 §§5–7)
+
+Verification is strictly separated across three levels:
+1. **ESP32 Firmware Compilation (Verified)**: `hardware/esp32_firmware` compiles cleanly via `pio run` (`espressif32@6.9.0`, `esp32dev`, Arduino framework, `PubSubClient@^2.8`, `ArduinoJson@^7.2.1`) into `firmware.elf` and `firmware.bin` (RAM 16.0%, Flash 59.7%), implementing temperature/vibration/pressure/current/RPM framing, `quality` flags, NTP timestamps, credential fields, and bounded ring-buffer disconnect recovery.
+2. **Local Mosquitto MQTT Broker Integration (Verified)**: `tests/test_mqtt_broker_integration.py` starts a real local `mosquitto` broker (`2.0.22`) in WSL, streams versioned MQTT payloads via `hardware/mqtt_publisher_fixture.py`, enforces per-device source authentication, deduplicates identical event IDs, routes valid messages through `MqttTelemetryBridge` -> `POST /v1/telemetry`, and isolates `sensor_fault` / malformed packets into `telemetry_quality_issues` without overwriting valid twins.
+3. **Physical Energized Sensor Measurements (Pending Hardware Rig — `PENDING_HARDWARE_RIG`)**: Physical rig assembly (`HW-01`), live energized sensor calibration, and final physical sign-off (`HW-08`) remain **blocked/pending** in this software-only workspace until:
+   - Procurement and delivery of motor, driver, ESP32 controller, transducer array, and protective guards (§6).
+   - Supervisor pre-energization safety review and independent local emergency stop verification (`HW-01`).
+   - Rest/nominal physical reference calibration records (`§5`, `HW-08`).

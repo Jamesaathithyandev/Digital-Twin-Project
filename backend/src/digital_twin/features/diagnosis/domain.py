@@ -63,6 +63,8 @@ class RawDiagnosisProposal:
     model_version: str = "deterministic-system-c-v1"
     prompt_version: str = "system-c-prompt-v1"
     model_is_substitute: bool = True
+    agent_trace: Tuple[Dict[str, Any], ...] = field(default_factory=tuple)
+    stop_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -90,3 +92,5 @@ class StructuredDiagnosis:
     model_is_substitute: bool = True
     created_at: str = ""
     external_assessment: Optional[Dict[str, Any]] = None
+    agent_trace: Tuple[Dict[str, Any], ...] = field(default_factory=tuple)
+    stop_reason: str = ""

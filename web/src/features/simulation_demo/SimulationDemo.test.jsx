@@ -96,8 +96,9 @@ describe('College simulation walkthrough', () => {
             samples: 2,
             coverage: 1.0,
             readings: [
-              { event_id: 'e1', channel: 'temperature', value: 82.0, unit: '°C', observed_at: '2026-12-14T10:00:00Z' },
-              { event_id: 'e2', channel: 'rpm', value: 2920.0, unit: 'RPM', observed_at: '2026-12-14T10:00:00Z' },
+              { event_id: 'e0', channel: 'temperature', value: 66.5, unit: '°C', observed_at: '2026-12-14T10:00:00Z' },
+              { event_id: 'e1', channel: 'temperature', value: 82.0, unit: '°C', observed_at: '2026-12-14T10:00:05Z' },
+              { event_id: 'e2', channel: 'rpm', value: 2920.0, unit: 'RPM', observed_at: '2026-12-14T10:00:05Z' },
             ],
             ledger: { temperature: '10/10 samples', manual_1: 'Check glycol strainer.' },
             model: 'Qwen2.5-1.5B-Instruct · Q4_K_M',
@@ -173,6 +174,8 @@ describe('College simulation walkthrough', () => {
     await waitFor(() => {
       expect(screen.getByTestId('sim-run-id')).toHaveTextContent('run-pump-77');
       expect(screen.getByTestId('sim-job-id')).toHaveTextContent('job-pump-77');
+      expect(screen.getByTestId('sim-what-changed')).toHaveTextContent('Temperature +15.5 °C');
+      expect(screen.getByTestId('sim-signal-pressure')).toHaveTextContent('Not connected');
     });
 
     // Inspect all 5 roles

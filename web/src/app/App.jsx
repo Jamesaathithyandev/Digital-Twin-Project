@@ -4,6 +4,8 @@ import { InvestigationReview } from '../features/investigation_review';
 import { KnowledgeSharing } from '../features/knowledge_sharing';
 import { ManualsPage } from '../features/manuals_sops';
 import { SimulationDemo } from '../features/simulation_demo/SimulationDemo';
+import { AssistantPage } from '../features/assistant/AssistantPage';
+import { ReportsPage } from '../features/reports/ReportsPage';
 import { Icon } from './Icon';
 import './App.css';
 import './Studio.css';
@@ -128,6 +130,26 @@ export function App() {
     setActiveView('investigations');
   };
 
+  const handleJumpToAssistant = (twinMachineId, jobId = null) => {
+    if (twinMachineId) {
+      setSelectedInvestigationMachineId(twinMachineId);
+    }
+    if (jobId !== undefined) {
+      setTargetInvestigationJobId(jobId);
+    }
+    setActiveView('assistant');
+  };
+
+  const handleJumpToReports = (jobId = null, twinMachineId = null) => {
+    if (twinMachineId) {
+      setSelectedInvestigationMachineId(twinMachineId);
+    }
+    if (jobId) {
+      setTargetInvestigationJobId(jobId);
+    }
+    setActiveView('reports');
+  };
+
   const activeSessionName =
     PRESET_LABELS[activeSessionToken] ||
     (activeSessionToken ? 'Custom Session' : 'No Active Session');
@@ -139,13 +161,36 @@ export function App() {
           <div className="app-brand">
             <h1 className="app-brand-title">
               <svg aria-hidden="true" viewBox="0 0 30 32" width="27" height="30" fill="currentColor"><path d="M2 23C1 16 5 9 14 4c-5 6-6 11-5 17l1 7c-4 0-7-2-8-5Zm11 3C10 17 16 8 25 2c-5 7-6 13-5 20l1 7c-4 1-7 0-8-3Zm9-1c-1-5 2-9 7-14-2 7-2 12-1 16-2 1-4 0-6-2Z" /></svg>
-              {{ overview: 'Live 3D Factory View', manuals: 'Manuals & SOPs', simulation: 'Simulation', investigations: 'Investigations', exchange: 'Shared cases', guide: 'Demo guide' }[activeView]}
+              {{
+                overview: 'Factory Overview',
+                manuals: 'Knowledge Library',
+                simulation: 'Fault & Replay Simulation',
+                investigations: 'Investigations',
+                assistant: 'Ask About This Machine',
+                reports: 'Maintenance Reports',
+                exchange: 'Shared Cases',
+                guide: 'Demo Guide',
+              }[activeView]}
             </h1>
           </div>
 
           <div className="app-nav-group">
-
-
+            {selectedInvestigationMachineId && (
+              <span className="topbar-context-pill" data-testid="topbar-machine-context">
+                {authorizedMachines.find((m) => m.machine_id === selectedInvestigationMachineId)?.display_name ||
+                  selectedInvestigationMachineId}
+              </span>
+            )}
+            {activeView !== 'assistant' && selectedInvestigationMachineId && (
+              <button
+                type="button"
+                className="launch-simulation"
+                onClick={() => handleJumpToAssistant(selectedInvestigationMachineId)}
+                data-testid="topbar-ask-machine"
+              >
+                <Icon name="chat" size={14} /> Ask about this machine
+              </button>
+            )}
             {activeView !== 'simulation' && <button type="button" className="launch-simulation" onClick={() => setActiveView('simulation')}><Icon name="play" size={14} /> Run simulation</button>}
             <button
               type="button"
@@ -163,6 +208,7 @@ export function App() {
         </header>
 
         <nav className="app-nav" aria-label="Primary sections">
+          <span className="nav-group-label" aria-hidden="true">Ops</span>
           <button
             type="button"
             className={`nav-tab-btn ${activeView === 'overview' ? 'is-active' : ''}`}
@@ -175,17 +221,8 @@ export function App() {
           </button>
           <button
             type="button"
-            className={`nav-tab-btn ${activeView === 'manuals' ? 'is-active' : ''}`}
-            data-testid="nav-manuals"
-            aria-current={activeView === 'manuals' ? 'page' : undefined}
-            onClick={() => setActiveView('manuals')}
-          >
-            <span className="nav-symbol" aria-hidden="true"><Icon name="manuals" /></span>
-            <span>Manuals</span>
-          </button>
-          <button
-            type="button"
             className={`nav-tab-btn ${activeView === 'simulation' ? 'is-active' : ''}`}
+            data-testid="nav-simulation-demo"
             aria-current={activeView === 'simulation' ? 'page' : undefined}
             onClick={() => setActiveView('simulation')}
           >
@@ -202,6 +239,17 @@ export function App() {
             <span className="nav-symbol" aria-hidden="true"><Icon name="search" /></span>
             <span>Investigations</span>
           </button>
+          <span className="nav-group-label" aria-hidden="true">KB</span>
+          <button
+            type="button"
+            className={`nav-tab-btn ${activeView === 'manuals' ? 'is-active' : ''}`}
+            data-testid="nav-manuals"
+            aria-current={activeView === 'manuals' ? 'page' : undefined}
+            onClick={() => setActiveView('manuals')}
+          >
+            <span className="nav-symbol" aria-hidden="true"><Icon name="manuals" /></span>
+            <span>Knowledge library</span>
+          </button>
           <button
             type="button"
             className={`nav-tab-btn ${activeView === 'exchange' ? 'is-active' : ''}`}
@@ -213,9 +261,30 @@ export function App() {
             }}
           >
             <span className="nav-symbol" aria-hidden="true"><Icon name="cases" /></span>
-            <span>Shared Cases</span>
+            <span>Shared cases</span>
           </button>
-          <button type="button" className={`nav-tab-btn ${activeView === 'guide' ? 'is-active' : ''}`} aria-current={activeView === 'guide' ? 'page' : undefined} onClick={() => setActiveView('guide')}>
+          <span className="nav-group-label" aria-hidden="true">Tools</span>
+          <button
+            type="button"
+            className={`nav-tab-btn ${activeView === 'assistant' ? 'is-active' : ''}`}
+            data-testid="nav-assistant"
+            aria-current={activeView === 'assistant' ? 'page' : undefined}
+            onClick={() => setActiveView('assistant')}
+          >
+            <span className="nav-symbol" aria-hidden="true"><Icon name="chat" /></span>
+            <span>Assistant</span>
+          </button>
+          <button
+            type="button"
+            className={`nav-tab-btn ${activeView === 'reports' ? 'is-active' : ''}`}
+            data-testid="nav-reports"
+            aria-current={activeView === 'reports' ? 'page' : undefined}
+            onClick={() => setActiveView('reports')}
+          >
+            <span className="nav-symbol" aria-hidden="true"><Icon name="report" /></span>
+            <span>Reports</span>
+          </button>
+          <button type="button" className={`nav-tab-btn ${activeView === 'guide' ? 'is-active' : ''}`} data-testid="nav-demo-guide" aria-current={activeView === 'guide' ? 'page' : undefined} onClick={() => setActiveView('guide')}>
             <span className="nav-symbol"><Icon name="layers" /></span><span>Demo guide</span>
           </button>
         </nav>
@@ -308,6 +377,7 @@ export function App() {
               sessionToken={activeSessionToken}
               onActiveTwinChange={handleActiveTwinChange}
               onOpenInvestigations={handleJumpToInvestigations}
+              onOpenAssistant={handleJumpToAssistant}
             />
           )}
 
@@ -363,6 +433,7 @@ export function App() {
                   sessionToken={activeSessionToken}
                   initialJobId={targetInvestigationJobId}
                   onReviewSubmitted={() => setExchangeRefreshSignal((n) => n + 1)}
+                  onOpenReport={(jobId) => handleJumpToReports(jobId, selectedInvestigationMachineId)}
                   onOpenKnowledgeSharing={(target) => {
                     setTargetShareCase(target?.caseId ? target : null);
                     setActiveView('exchange');
@@ -376,10 +447,31 @@ export function App() {
             </div>
           )}
 
+          {activeView === 'assistant' && (
+            <AssistantPage
+              sessionToken={activeSessionToken}
+              selectedMachineId={selectedInvestigationMachineId || ''}
+              selectedJobId={targetInvestigationJobId}
+              machines={authorizedMachines}
+              onSelectMachine={handleActiveTwinChange}
+            />
+          )}
+
+          {activeView === 'reports' && (
+            <ReportsPage
+              sessionToken={activeSessionToken}
+              selectedMachineId={selectedInvestigationMachineId || ''}
+              selectedJobId={targetInvestigationJobId}
+              machines={authorizedMachines}
+              onSelectMachine={handleActiveTwinChange}
+            />
+          )}
+
           {activeView === 'exchange' && (
             <div data-testid="knowledge-exchange-view">
               <KnowledgeSharing
                 sessionToken={activeSessionToken}
+                selectedMachineId={selectedInvestigationMachineId || ''}
                 refreshSignal={exchangeRefreshSignal}
                 initialCaseId={targetShareCase?.caseId || null}
                 initialCaseVersion={targetShareCase?.version || null}

@@ -129,7 +129,8 @@ _COLS = (
     "diagnosis_id, job_id, result_id, tenant_id, machine_id, attempt_id, variant, "
     "status, leading_cause, uncertainty, uncertainty_reason, hypotheses_json, "
     "recommendations_json, evidence_ledger_json, limitations_json, citation_audit_json, "
-    "model_version, prompt_version, model_is_substitute, created_at, external_assessment_json"
+    "model_version, prompt_version, model_is_substitute, created_at, external_assessment_json, "
+    "agent_trace_json, stop_reason"
 )
 
 
@@ -142,6 +143,9 @@ def _row_to_finding(row: Tuple[Any, ...]) -> StructuredDiagnosis:
         if isinstance(ext_raw, dict)
         else (json.loads(ext_raw) if isinstance(ext_raw, str) else None)
     )
+    trace_raw = row[21] if len(row) > 21 else []
+    trace_list = trace_raw if isinstance(trace_raw, list) else json.loads(trace_raw or "[]")
+    stop_reason = str(row[22]) if len(row) > 22 and row[22] is not None else ""
     return StructuredDiagnosis(
         diagnosis_id=row[0],
         job_id=row[1],
@@ -164,6 +168,8 @@ def _row_to_finding(row: Tuple[Any, ...]) -> StructuredDiagnosis:
         model_is_substitute=bool(row[18]),
         created_at=row[19],
         external_assessment=ext_val,
+        agent_trace=tuple(dict(item) for item in trace_list),
+        stop_reason=stop_reason,
     )
 
 
@@ -184,9 +190,10 @@ class PostgresDiagnosisRepository:
                             variant, status, leading_cause, uncertainty, uncertainty_reason,
                             hypotheses_json, recommendations_json, evidence_ledger_json,
                             limitations_json, citation_audit_json, model_version, prompt_version,
-                            model_is_substitute, created_at, external_assessment_json
+                            model_is_substitute, created_at, external_assessment_json,
+                            agent_trace_json, stop_reason
                         )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s::jsonb)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
                         """,
                         (
                             finding.diagnosis_id,
@@ -210,6 +217,8 @@ class PostgresDiagnosisRepository:
                             finding.model_is_substitute,
                             finding.created_at,
                             json.dumps(finding.external_assessment) if finding.external_assessment is not None else None,
+                            json.dumps(list(finding.agent_trace)),
+                            finding.stop_reason,
                         ),
                     )
             except psycopg.errors.UniqueViolation as exc:

@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from digital_twin.app.wiring import DigitalTwinApp
 from digital_twin.features.assets.api import AssetHttpAdapter
+from digital_twin.features.explanations.api import ExplanationsHttpAdapter
 from digital_twin.features.investigations.api import InvestigationHttpAdapter
 from digital_twin.features.knowledge.api import KnowledgeHttpAdapter
 from digital_twin.features.knowledge_exchange.api import ExchangeHttpAdapter
@@ -32,6 +33,7 @@ class DigitalTwinHttpApp:
         self.twin_adapter = TwinHttpAdapter(self.app)
         self.asset_adapter = AssetHttpAdapter(self.app)
         self.investigation_adapter = InvestigationHttpAdapter(self.app)
+        self.explanations_adapter = ExplanationsHttpAdapter(self.app)
         self.knowledge_adapter = KnowledgeHttpAdapter(self.app)
         self.exchange_adapter = ExchangeHttpAdapter(self.app)
         self.simulation_adapter = SimulationHttpAdapter(self.app)
@@ -72,6 +74,16 @@ class DigitalTwinHttpApp:
             return self.simulation_adapter.handle(method, path, headers=headers, body=body)
 
         if (
+            clean_path.startswith("/v1/assistant/")
+            or clean_path.startswith("/v1/agents/")
+            or (
+                clean_path.startswith("/v1/investigations/")
+                and clean_path.rstrip("/").endswith("/report")
+            )
+        ):
+            return self.explanations_adapter.handle(method, path, headers=headers, body=body)
+
+        if (
             (clean_path.startswith("/v1/machines/") and clean_path.rstrip("/").endswith("/investigations"))
             or clean_path.startswith("/v1/investigations")
             or clean_path.startswith("/v1/evidence/")
@@ -91,6 +103,7 @@ class DigitalTwinHttpApp:
             clean_path.startswith("/v1/local-cases")
             or clean_path.startswith("/v1/publications")
             or clean_path.startswith("/v1/cases/")
+            or clean_path.startswith("/v1/exchange/")
         ):
             return self.exchange_adapter.handle(method, path, headers=headers, body=body)
 

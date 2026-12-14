@@ -16,7 +16,7 @@ import json
 import re
 from dataclasses import asdict
 from typing import Any, Dict, Optional
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
 from digital_twin.app.wiring import DigitalTwinApp
 from digital_twin.features.twins.api import DEFAULT_CORS_HEADERS, HttpResponse
@@ -68,7 +68,9 @@ class InvestigationHttpAdapter:
         body: Optional[bytes] = None,
     ) -> HttpResponse:
         clean_method = (method or "GET").upper()
-        clean_path = (path or "").split("?")[0]
+        raw_path = path or ""
+        clean_path, _, query_str = raw_path.partition("?")
+        qs = parse_qs(query_str)
 
         if clean_method == "OPTIONS":
             return HttpResponse(
@@ -176,7 +178,10 @@ class InvestigationHttpAdapter:
             if clean_method != "GET":
                 return _json_response(405, {"error": "Method not allowed"}, {"Allow": "GET"})
             evidence_id = unquote(m_ev.group(1))
-            resolved = self.app.resolve_citation(evidence_id, session_token=token)
+            machine_id = qs.get("machine_id", [None])[0]
+            resolved = self.app.resolve_citation(
+                evidence_id, session_token=token, machine_id=machine_id
+            )
             if resolved is None or resolved.status in ("denied", "not_found"):
                 return _json_response(404, {"error": "Evidence not found or access denied"})
             return _json_response(200, asdict(resolved))

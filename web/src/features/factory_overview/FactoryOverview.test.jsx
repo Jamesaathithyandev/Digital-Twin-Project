@@ -202,7 +202,7 @@ describe('FactoryOverview', () => {
     fireEvent.click(screen.getByTestId('floor-node-eq-cnc-lathe-01'));
     expect(screen.getByTestId('equipment-list-item-eq-cnc-lathe-01')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByTestId('machine-focus')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Machine history' }));
 
     await waitFor(
       () => {
@@ -258,11 +258,11 @@ describe('FactoryOverview', () => {
       { timeout: 4000 }
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Machine history' }));
     expect(screen.getByTestId('unsupported-signal-current')).toHaveTextContent(/Unavailable — Not Wired/i);
     await screen.findByTestId('history-empty');
     fireEvent.click(screen.getByRole('button', { name: /Back to factory/i }));
-    expect(screen.getByRole('button', { name: 'View details' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Machine history' })).toHaveFocus();
 
     // Now test late-response race: click back to Machining (pending), then immediately switch to Utilities
     fireEvent.click(screen.getByTestId('factory-tab-factory-machining-north'));

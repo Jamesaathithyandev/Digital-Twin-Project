@@ -3,7 +3,7 @@ import { equipmentPortrait } from '../factory_floor/floorArtwork';
 import { TwinMonitor, CHANNELS_CONFIG } from '../twin_monitor/TwinMonitor';
 import { TelemetryHistoryChart } from './TelemetryHistoryChart';
 
-const ALL_STANDARD_CHANNELS = ['rpm', 'temperature', 'vibration', 'current'];
+const ALL_STANDARD_CHANNELS = ['rpm', 'temperature', 'vibration', 'current', 'pressure'];
 
 const TYPE_LABELS = {
   cnc_lathe: 'CNC Lathe Enclosure',
@@ -21,6 +21,7 @@ export function EquipmentDetailPanel({
   floorLoading = false,
   onTwinDataLoaded,
   onOpenInvestigations,
+  onOpenAssistant,
   onOpenMachine,
 }) {
   const isPreview = Boolean(onOpenMachine);
@@ -97,20 +98,63 @@ export function EquipmentDetailPanel({
 
         {equipmentPortrait(equipment) && <img className="detail-portrait" src={equipmentPortrait(equipment)} alt="" />}
         {onOpenMachine ? (
-          <button type="button" className="detail-jump-btn" onClick={() => onOpenMachine(equipment.equipment_id)}>
-            View details
-          </button>
-        ) : !equipment.is_illustrative && equipment.twin_machine_id && onOpenInvestigations && (
           <button
             type="button"
             className="detail-jump-btn"
-            data-testid="btn-inspect-investigations"
-            onClick={() => onOpenInvestigations(equipment.twin_machine_id)}
+            data-testid="btn-inspect-machine"
+            onClick={() => onOpenMachine(equipment.equipment_id)}
           >
-            Investigations
+            Machine history
           </button>
+        ) : !equipment.is_illustrative && equipment.twin_machine_id && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {onOpenInvestigations && (
+              <button
+                type="button"
+                className="detail-jump-btn"
+                data-testid="btn-inspect-investigations"
+                onClick={() => onOpenInvestigations(equipment.twin_machine_id)}
+              >
+                Open investigation
+              </button>
+            )}
+            {onOpenAssistant && (
+              <button
+                type="button"
+                className="detail-jump-btn"
+                data-testid="btn-ask-assistant"
+                onClick={() => onOpenAssistant(equipment.twin_machine_id)}
+              >
+                Ask about this machine
+              </button>
+            )}
+          </div>
         )}
       </div>
+      {isPreview && !equipment.is_illustrative && equipment.twin_machine_id && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '0 0 8px' }}>
+          {onOpenInvestigations && (
+            <button
+              type="button"
+              className="detail-jump-btn"
+              data-testid="btn-preview-open-investigation"
+              onClick={() => onOpenInvestigations(equipment.twin_machine_id)}
+            >
+              Open investigation
+            </button>
+          )}
+          {onOpenAssistant && (
+            <button
+              type="button"
+              className="detail-jump-btn"
+              data-testid="btn-preview-ask-machine"
+              onClick={() => onOpenAssistant(equipment.twin_machine_id)}
+            >
+              Ask about this machine
+            </button>
+          )}
+        </div>
+      )}
 
       {equipment.equipment_type === 'cnc_lathe' && !equipment.is_illustrative && equipment.twin_machine_id && (
         <p className="detail-context">These readings are from the lathe’s spindle motor.</p>
@@ -168,8 +212,8 @@ export function EquipmentDetailPanel({
         </div>
       )}
       {!isPreview && equipment.twin_machine_id && !equipment.is_illustrative && (
-        <details className="equipment-disclosure">
-          <summary>Equipment information</summary>
+        <details className="equipment-disclosure" data-testid="equipment-technical-details">
+          <summary>Technical details</summary>
           <p>Machine ID: <code>{equipment.twin_machine_id}</code></p>
           {equipment.twin_role_note && <p data-testid="detail-role-note">{equipment.twin_role_note}</p>}
         </details>

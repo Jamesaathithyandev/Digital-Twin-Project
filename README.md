@@ -311,71 +311,75 @@ The backend package uses Python's standard library for its initial entry point a
   python -m unittest tests/test_investigation_jobs.py -v
   ```
 
-- **Full backend, PostgreSQL 18.6 persistence, hardware contract, evaluation & clean-setup E2E acceptance suite (All `375` tests across `38` suites):**
+- **Full backend, PostgreSQL 18 persistence, WSL Mosquitto MQTT broker, hardware contract, evaluation & clean-setup E2E acceptance suite:**
 
   ```powershell
   $env:PYTHONPATH = "backend/src;."
-  python -m unittest discover -s tests -p "test_*.py" -v
+  python -m unittest discover -s tests -p "test_*.py"
+  python -m unittest discover -s tests/acceptance -p "test_*.py"
   ```
 
-- **Frontend unit and live loopback integration test suite (All `44` tests across `13` files) + production bundle:**
+- **Frontend unit and isolated loopback integration test suite (All `51` tests across `15` files) + production bundle:**
 
   ```powershell
-  # Terminal 1: start isolated in-memory seeded loopback backend for integration tests (stop afterward)
-  $env:PYTHONPATH = "backend/src"
+  # Terminal 1: start isolated in-memory seeded loopback backend on port 18090 without modifying digital_twin_dev
+  $env:PYTHONPATH = "backend/src"; $env:DIGITAL_TWIN_PORT = "18090"
   python -m digital_twin.run_local_server
 
-  # Terminal 2: run Vitest + production Vite build
-  cd web; npm test; npm run build
+  # Terminal 2: run Vitest against isolated loopback + production Vite build
+  $env:CDT_TEST_API_URL = "http://127.0.0.1:18090"
+  cd web; npx vitest run --no-coverage; npm run build
   ```
 
 - **Durable Multi-Factory Interactive Stack & One-Command College Demo (`http://127.0.0.1:5173`):**
 
   ```powershell
-  # Starts WSL PostgreSQL (if stopped), local Qwen (:18441), durable --postgres backend (:8000),
-  # simulation bridge (:18442), and Vite frontend (:5173) preserving existing DB data:
+  # Starts WSL PostgreSQL (if stopped), WSL Mosquitto MQTT (:1883), local Qwen (:18441),
+  # durable --postgres --mqtt backend (:8000), simulation bridge (:18442), and Vite frontend (:5173):
   .\Start-CollegeDemo.ps1
 
   # Stop all running demo services cleanly (while preserving PostgreSQL data):
   .\Start-CollegeDemo.ps1 -Stop
   ```
 
-  - **Demo Factories (MotorCorp Admin / Viewer sessions):**
-    - **North Precision Machining Plant (`factory-machining-north`)**: Connected spindle twins `CNC Lathe #1 (Spindle Twin)` (`machine-lathe-01` — full 4-channel telemetry, history charts, approved baseline `BASE-LATHE-01`, lathe-scoped manual `CNC Lathe Main Motor Maintenance Manual v1.0`, and seeded overheating/vibration investigations) & `Standby Spindle Motor #2` (`machine-new-standby` — awaiting telemetry); illustrative floor models `Gantry Loading Robot R-1`, `CNC Cell #2 (Floor Layout)`, `Main Pallet Conveyor C-1`.
-    - **West Utilities & Compression Plant (`factory-utilities-west`)**: Connected twins `Coolant Pump Drive #1` (`machine-pump-drive-01` — `rpm`/`temperature`/`vibration` with missing/unconnected `current`, intentionally starting without a dedicated Pump manual until uploaded in **Manuals & SOPs**) & `Plant Air Compressor #2` (`machine-compressor-02` — stale reading freshness demonstration); illustrative models `Standby Booster Motor M-01`, `Coolant Return Header Line`.
-    - **Foreign Press Plant (`factory-foreign-press`, `org_foreign_corp`)**: Isolated tenant site owning `Press Motor #2` (`machine-foreign-02`), switchable inside the top-right **Demo settings** panel.
-  - **Rendering dependency note**: Demo floors use local WebP cutaways with keyboard-accessible machine pins and React SVG + CSS (`web/src/features/factory_floor/`, `web/src/features/factory_overview/`).
+  - **Demo Factories & Navigation (`Factory Overview`, `Knowledge Library`, `Fault Simulation`, `Investigations`, `Assistant`, `Reports`, `Shared Cases`):**
+    - **North Precision Machining Plant (`factory-machining-north`)**: Connected spindle twins `CNC Lathe #1 (Spindle Twin)` (`machine-lathe-01` — telemetry, history charts, approved baseline `BASE-LATHE-01`, lathe-scoped manual `CNC Lathe Main Motor Maintenance Manual v1.0`, and seeded overheating/vibration investigations) & `Standby Spindle Motor #2` (`machine-new-standby`); illustrative floor models `Gantry Loading Robot R-1`, `CNC Cell #2 (Floor Layout)`, `Main Pallet Conveyor C-1`.
+    - **West Utilities & Compression Plant (`factory-utilities-west`)**: Connected twins `Coolant Pump Drive #1` (`machine-pump-drive-01` — `rpm`/`temperature`/`vibration` with missing `current`) & `Plant Air Compressor #2` (`machine-compressor-02` — stale reading freshness demo); illustrative models `Standby Booster Motor M-01`, `Coolant Return Header Line`.
+    - **Foreign Press Plant (`factory-foreign-press`, `org_foreign_corp`)**: Isolated tenant owning `Press Motor #2` (`machine-foreign-02`) plus two seeded partner shared cases (`Plant Partner B` compatible overheating & `Heavy Stamping Partner` spectral-dependent bearing wear).
 
-- **Reproducible Stage 11 Research Evaluation (`dev` 18+6 -> `held_out` 60+18 -> loopback `NFR-05` latency):**
+- **Reproducible Live `Qwen2.5-1.5B` Benchmark & Paper Asset Regeneration (separated from `archive_pilot_v1/`):**
 
   ```powershell
   $env:PYTHONPATH = "backend/src;."
-  python -m evaluation.runners.run_all
+  python -m evaluation.runners.qwen_eval --split all
+  python -m evaluation.runners.generate_paper_assets
   ```
 
-  Outputs raw artifacts into `evaluation/results/` while evaluator-only labels stay isolated inside gitignored `evaluation/labels/` (`archive_pilot_v1/` preserves the pre-fix initial archive where random UUID tie ordering gave `D1=45/60`; deterministic sorting yields reproducible `C=47/60`, `D1=43/60`, `D2=51/60`). Evaluation runs use `DeterministicSystemCReasoner` (`model_is_substitute=True`); the live local Qwen demo and energized physical hardware rig testing (`HW-01`, `HW-08`, blocked pending hardware procurement & lab safety sign-off) remain separate.
+  Outputs live-model tables and figures into `evaluation/results/qwen_live_v1/` and `evaluation/results/paper_assets/`. Archived deterministic substitute evaluation remains isolated under `evaluation/results/archive_pilot_v1/` (`python -m evaluation.runners.run_all`). Human UI participant trials (`documentations/UI_Evaluation_Study_Protocol.md`) and physical ESP32 sensor rig mounting (`PENDING_HARDWARE_RIG`) remain separate deliverables.
 
-- **PostgreSQL 18.6 initialization & migrations (`001`–`009`):**
+- **ESP32 Edge Firmware Build & Local MQTT Publisher Fixture:**
 
-  Copy `.env.example` to `.env` with `DIGITAL_TWIN_DATABASE_URL` (`digital_twin_dev`) and `DIGITAL_TWIN_TEST_DATABASE_URL` (`digital_twin_test`), ensure PostgreSQL 18.6 is accepting connections on `127.0.0.1:5432`, and apply migrations cleanly (also run automatically on `run_local_server --postgres` startup):
+  ```powershell
+  cd hardware/esp32_firmware; python -m platformio run
+  # Separate synthetic 5-channel fixture publisher against WSL Mosquitto (:1883):
+  $env:PYTHONPATH = "backend/src;."
+  python hardware/mqtt_publisher_fixture.py --host 127.0.0.1 --port 1883 --source-id sensor-lathe-01 --machine-id machine-lathe-01 --credential cred-lathe-01
+  ```
+
+- **PostgreSQL 18 initialization & migrations (`001`–`011`):**
+
+  Copy `.env.example` to `.env` with `DIGITAL_TWIN_DATABASE_URL` (`digital_twin_dev`) and `DIGITAL_TWIN_TEST_DATABASE_URL` (`digital_twin_test`). Migrations apply automatically on `run_local_server --postgres` startup, or manually:
 
   ```powershell
   $env:PYTHONPATH = "backend/src"
   python -c "from digital_twin.app.config import load_database_config; from digital_twin.app.db import PostgresDatabase; from digital_twin.app.migrations import apply_migrations; db = PostgresDatabase(load_database_config().database_url); print(apply_migrations(db)); db.close()"
   ```
 
-### College demo walkthrough (Plain-English 5-Minute Script)
+### College demo walkthrough & Key Documentation
 
-On the prepared Windows computer, run `.\Start-CollegeDemo.ps1` from the project directory. Open `http://127.0.0.1:5173/` and use **Demo guide** in the left rail anytime during your presentation:
+- **5-Minute Presenter Script:** [Demo_Walkthrough_Script.md](documentations/Demo_Walkthrough_Script.md)
+- **Architecture Diagram Feature-to-Evidence Checklist:** [Architecture_Checklist.md](documentations/Architecture_Checklist.md)
+- **Paper Claims Table:** [Paper_Claims_Table.md](documentations/Paper_Claims_Table.md)
+- **UI Decision-Support Study Protocol (Human Trials Pending):** [UI_Evaluation_Study_Protocol.md](documentations/UI_Evaluation_Study_Protocol.md)
+- **Project Status & Traceability:** [STATUS.md](documentations/STATUS.md) · [CDT-DOC-030](documentations/CDT-DOC-030_Requirements_Traceability_and_Release_Checklist_v1.0.md)
 
-1. **Factories (`0:00 – 0:50`)**: Start on **Factory**, select `CNC Lathe #1` on the floor cutaway (inspect side preview and click **View details** / **Reading history**), then switch to **West Utilities & Compression Plant** and click `Coolant Pump Drive #1` (`machine-pump-drive-01`). Point out that Pump monitors RPM, temperature, and vibration, with feeder current unconnected.
-2. **Manuals & SOPs (`0:50 – 1:45`)**: Open **Manuals**, upload a text-based Pump SOP PDF (or paste SOP sections), check **West Utilities** and exclusively **Coolant Pump Drive #1**, click **Extract & preview sections** (noting image-only PDFs explain why OCR/text is needed), click **Save as draft** (drafts stay out of retrieval), and click **Approve for retrieval**. Explain that editing an approved revision (`v1.0`) creates a new draft revision (`v2.0`), and same-org machines like `CNC Lathe #1` cannot retrieve Pump-exclusive manuals.
-3. **Simulation & 5 Roles (`1:45 – 2:55`)**: Open **Simulation** with `Coolant Pump Drive #1` selected. Point out that `Mechanical overload` and `Motor stall` are greyed out because `current` is not connected on Pump. Select **Overheating fault** and click **Run fault scenario**. Readings are recorded in an isolated `sim-<run_id>` scope (never modifying the live twin snapshot), triggering Monitoring -> Anomaly detection -> Scoped Retrieval (showing your uploaded Pump SOP) -> Diagnosis (**Qwen Call #1**) -> Recommendation (**Qwen Call #2**). Click **Read source** on a citation to read its exact source section and revision.
-4. **Investigations & Engineer Review (`2:55 – 3:55`)**: Click **Open this investigation (`job-...`)** to jump straight to that exact job ID on **Investigations**. Show Reading details (`model_version`, evidence references, and cited SOP revision `v1.0`), record an engineer review (`Confirmed` / `Corrected` / `Unresolved`) + maintenance outcome, and note **Demo settings -> Observer (`token-viewer-motorcorp`)** blocks authoring/reviews/sharing with HTTP `403`.
-5. **Shared Cases & Restart Proof (`3:55 – 5:00`)**: Click **Prepare sharing preview**, generate a preview, approve publication to **Shared Cases**, and optionally test withdrawal. Run `.\Start-CollegeDemo.ps1 -Stop` then `.\Start-CollegeDemo.ps1` and reopen the exact same `job_id`, citation `v1.0`, review, and published case in PostgreSQL.
-
-To run the frontend integration suite against an isolated backend without touching `digital_twin_dev`, start an in-memory `run_local_server` on a free port with `DIGITAL_TWIN_PORT` and set `CDT_TEST_API_URL` before running `npm test` in `web/`.
-
-### Development path & release handover
-
-All core Stages 01–12 software milestones, Manuals & SOPs upload/scoping, live connected Qwen simulation & durable investigation integration, reproducible D1 evaluation fix, and PostgreSQL `001`–`009` persistence are implemented across modular monolith feature directories (`backend/src/digital_twin/features/*`), SQL migrations (`migrations/001`–`009`), React UI features (`web/src/features/*`), hardware telemetry gateway (`hardware/motor_gateway/`), and evaluation runners (`evaluation/runners/`). See [CDT-DOC-025](documentations/CDT-DOC-025_Final_Demonstration_and_Handover_Plan_v1.0.md), [CDT-DOC-030](documentations/CDT-DOC-030_Requirements_Traceability_and_Release_Checklist_v1.0.md), and [STATUS.md](documentations/STATUS.md) for verified results, benchmark separation, and remaining external deliverables (physical motor rig, cloud hosting, and academic review).

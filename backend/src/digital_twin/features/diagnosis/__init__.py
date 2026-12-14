@@ -1,5 +1,12 @@
 """Structured diagnosis feature package."""
 
+from digital_twin.features.diagnosis.agent_engine import (
+    MAX_AGENT_HANDOFFS,
+    ROLE_CONTRACTS,
+    analyze_vibration_discriminants,
+    coordinate_diagnosis_workflow,
+    list_role_contracts,
+)
 from digital_twin.features.diagnosis.domain import (
     EvidenceLedgerEntry,
     Hypothesis,
@@ -18,8 +25,13 @@ __all__ = [
     "DiagnosisService",
     "EvidenceLedgerEntry",
     "Hypothesis",
+    "MAX_AGENT_HANDOFFS",
+    "ROLE_CONTRACTS",
     "RawDiagnosisProposal",
     "Recommendation",
     "StructuredDiagnosis",
     "TestOnlyInMemoryDiagnosisRepository",
+    "analyze_vibration_discriminants",
+    "coordinate_diagnosis_workflow",
+    "list_role_contracts",
 ]

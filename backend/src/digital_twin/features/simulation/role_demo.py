@@ -20,6 +20,13 @@ from urllib.request import Request, urlopen
 from digital_twin.features.anomaly_detection.baselines import CandidateWindowRecord
 from digital_twin.features.anomaly_detection.features import TemperatureWindowSummary
 from digital_twin.features.anomaly_detection.rules import TemperatureThresholdRule
+from digital_twin.features.diagnosis.agent_engine import (
+    MAX_AGENT_HANDOFFS,
+    _trace_step,
+    apply_targeted_discriminant_evidence,
+    list_role_contracts,
+    plan_targeted_retrieval_followup,
+)
 from digital_twin.features.diagnosis.domain import (
     EvidenceLedgerEntry,
     Hypothesis,
@@ -112,11 +119,14 @@ PASSAGES = [
     ),
 ]
 
+ALL_TELEMETRY_CHANNELS: Tuple[str, ...] = ("rpm", "temperature", "vibration", "current", "pressure")
+
 CHECKS = {
     "Review cooling and load records": "Compare temperature, speed, and current with the healthy reference before assigning a thermal cause.",
     "Review drive load and speed records": "Check whether elevated current coincides with falling or zero measured speed.",
     "Request a vibration spectrum": "Overall vibration alone cannot distinguish bearing wear from rotor imbalance.",
     "Check sensor reporting times": "Identify missing readings and verify sensor continuity before interpreting the gap.",
+    "Inspect unloader valve and seals": "Check discharge manifold gauge, unloader valve seating, and shaft seal leakage.",
     "Continue monitoring": "Collect another complete window and compare it with the reviewed healthy reference.",
 }
 
@@ -177,6 +187,14 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "primary_channel": "current",
         "summary": "Rotor lock dropping speed to 0 RPM while supply current spikes sharply.",
     },
+    "pressure_drop": {
+        "id": "pressure_drop",
+        "label": "Discharge pressure drop / seal leak",
+        "fault_code": "FLT-007",
+        "required_channels": ("pressure", "rpm"),
+        "primary_channel": "pressure",
+        "summary": "Manifold discharge pressure drops below 6.0 bar under nominal rotational speed.",
+    },
 }
 
 _OPTION_TO_CAUSE: Dict[str, str] = {
@@ -184,6 +202,7 @@ _OPTION_TO_CAUSE: Dict[str, str] = {
     "Possible mechanical overload": "mechanical_overload",
     "Possible motor stall": "motor_stall",
     "Sensor dropout": "sensor_malfunction",
+    "Possible discharge pressure loss": "pressure_drop",
     "No fault indicated by these checks": "healthy_nominal",
     "Insufficient evidence to identify a cause": "unresolved",
 }
@@ -193,7 +212,7 @@ def describe_scenarios_for_channels(permitted_channels: Sequence[str]) -> List[D
     """Return all demo scenarios annotated with asset channel compatibility and explanations."""
     ch_set = {c.lower() for c in permitted_channels}
     out: List[Dict[str, Any]] = []
-    for sid in ("normal", "heat", "load", "imbalance", "bearing", "dropout", "stall"):
+    for sid in ("normal", "heat", "load", "imbalance", "bearing", "dropout", "stall", "pressure_drop"):
         spec = SCENARIO_SPECS[sid]
         missing = [c for c in spec["required_channels"] if c not in ch_set]
         supported = len(missing) == 0
@@ -381,6 +400,13 @@ def _collect_signal_assessment(
         symptoms.extend(["overheating", "temperature", "cooling", "airflow"])
         flagged_signals.append("temperature_above_threshold")
 
+    med_press = mid("pressure")
+    if med_press is not None and med_press < 6.0:
+        options.append("Possible discharge pressure loss")
+        checks.append("Inspect unloader valve and seals")
+        symptoms.extend(["pressure", "bar", "unloader", "seal", "manifold"])
+        flagged_signals.append("pressure_below_nominal")
+
     if not options:
         options.append("No fault indicated by these checks")
     options.append("Insufficient evidence to identify a cause")
@@ -395,11 +421,13 @@ def _collect_signal_assessment(
         "Possible mechanical overload": [c for c in ("current", "rpm") if c in present_channels],
         "Elevated vibration; cause unresolved": [c for c in ("vibration",) if c in present_channels],
         "Possible overheating": [c for c in ("temperature", "thermal_check") if c in ledger],
+        "Possible discharge pressure loss": [c for c in ("pressure", "rpm") if c in present_channels],
         "No fault indicated by these checks": [k for k in ("thermal_check", *present_channels) if k in ledger],
         "Insufficient evidence to identify a cause": list(present_channels),
         "Review cooling and load records": [k for k in ("thermal_check", "temperature") if k in ledger],
         "Review drive load and speed records": [k for k in ("current", "rpm", "temperature") if k in ledger],
         "Request a vibration spectrum": [c for c in ("vibration",) if c in present_channels],
+        "Inspect unloader valve and seals": [c for c in ("pressure", "vibration", "rpm") if c in present_channels],
         "Check sensor reporting times": dropout_channels or present_channels[:1],
         "Continue monitoring": list(present_channels),
     }
@@ -421,6 +449,7 @@ class LiveModelDiagnosisOutput(DeterministicDiagnosisOutput):
     """Diagnostic executor result carrying live Qwen proposal & role ledger."""
 
     raw_proposal: Optional[RawDiagnosisProposal] = None
+    updated_context: Optional[PinnedDiagnosticContext] = None
 
 
 class _QwenSimulationExecutor:
@@ -500,16 +529,18 @@ class _QwenSimulationExecutor:
                 "revision_id": pas.passage.revision_id,
                 "document_title": pas.document_title,
                 "document_revision": pas.document_revision,
+                "source_type": pas.source_type,
                 "heading": pas.passage.heading,
                 "section_locator": pas.passage.section_locator,
                 "text": pas.passage.text,
+                "retrieval_reason": getattr(pas, "retrieval_reason", ""),
             }
             for action in checks:
                 if set(pas.passage.channel_tags).intersection(references[action]):
                     references[action].append(key)
 
         missing_evidence_notes: List[str] = []
-        unavailable_channels = [ch for ch in CHANNELS if ch not in self._permitted_channels]
+        unavailable_channels = [ch for ch in ALL_TELEMETRY_CHANNELS if ch not in self._permitted_channels]
         for u_ch in unavailable_channels:
             missing_evidence_notes.append(f"Channel '{u_ch}' is not equipped on this machine.")
         if not context.retrieved_passages:
@@ -523,8 +554,9 @@ class _QwenSimulationExecutor:
 
         diag_task = (
             "Choose the best provisional description. A rising current alongside reduced speed suggests overload; "
-            "zero speed under large current suggests stall. Missing samples support dropout. High vibration alone "
-            "supports an unresolved vibration finding. Stable complete readings support no fault indicated."
+            "zero speed under large current suggests stall. Falling discharge pressure under nominal speed suggests pressure loss. "
+            "Missing samples support dropout. High vibration alone supports an unresolved vibration finding. "
+            "Stable complete readings support no fault indicated."
         )
         rec_task = "Select the most relevant check for the hypothesis. Cite a relevant document or a measurement."
 
@@ -537,6 +569,36 @@ class _QwenSimulationExecutor:
         self._trace_out["canonical_ledger"] = canonical_ledger
         self._trace_out["retrieved_passages"] = context.retrieved_passages
 
+        trace: List[Dict[str, Any]] = [
+            _trace_step(
+                1,
+                "monitoring",
+                "deterministic",
+                received=f"Window {context.job.evidence_snapshot.start_time}..{context.job.evidence_snapshot.end_time}",
+                action=f"Aggregated {len(all_obs)} valid {context.job.evidence_snapshot.source_provenance or 'simulated'} readings.",
+                passed_onward=f"Permitted channels={list(self._permitted_channels)}, unavailable={unavailable_channels}",
+                handoff_to="anomaly_detection",
+            ),
+            _trace_step(
+                2,
+                "anomaly_detection",
+                "deterministic",
+                received=f"Metrics across {list(self._permitted_channels)}",
+                action=f"Flagged signals={assess['flagged_signals'] or ['nominal']}",
+                passed_onward=ledger_dict.get("thermal_check", ""),
+                handoff_to="knowledge_retrieval",
+            ),
+            _trace_step(
+                3,
+                "knowledge_retrieval",
+                "deterministic_rag",
+                received=f"Machine={context.job.machine_id}, symptoms={assess['symptoms'][:5]}",
+                action=f"Pass-1 retrieved {len(context.retrieved_passages)} machine-scoped approved passage(s).",
+                passed_onward=f"{len(context.retrieved_passages)} passage(s) with citation locators",
+                handoff_to="root_cause_analysis",
+            ),
+        ]
+
         # Separate Qwen Call #1: Diagnosis
         diag_res = self._model_fn(diag_task, ledger_dict, options, references)
         self._trace_out["diagnosis_call"] = {
@@ -548,18 +610,9 @@ class _QwenSimulationExecutor:
             "citation": citations.get(diag_res["evidence"]),
         }
 
-        # Separate Qwen Call #2: Recommendation
-        rec_evidence_input = {**ledger_dict, "hypothesis": diag_res["choice"]}
-        rec_res = self._model_fn(rec_task, rec_evidence_input, checks, references)
-        rec_purpose = CHECKS.get(rec_res["choice"], "Verify asset subsystem before maintenance action.")
-        self._trace_out["recommendation_call"] = {
-            "call_number": 2,
-            "role": "recommendation",
-            "task": rec_task,
-            "checks": list(checks),
-            "result": {**rec_res, "purpose": rec_purpose},
-            "citation": citations.get(rec_res["evidence"]),
-        }
+        mid = assess["mid"]
+        med_temp = mid("temperature")
+        choice = diag_res["choice"]
 
         def _map_key_to_ledger_id(key: str) -> Optional[str]:
             if key in doc_key_to_entry:
@@ -571,18 +624,10 @@ class _QwenSimulationExecutor:
             return next((e.evidence_id for e in canonical_ledger if e.source_type == "observation"), None)
 
         diag_ev_id = _map_key_to_ledger_id(diag_res["evidence"])
-        rec_ev_id = _map_key_to_ledger_id(rec_res["evidence"])
         all_doc_ev_ids = [e.evidence_id for e in canonical_ledger if e.source_type == "document_passage"]
         sup_diag_ids = tuple(
             dict.fromkeys([eid for eid in (diag_ev_id, anom_ev_id, *all_doc_ev_ids, *obs_by_chan_ev.values()) if eid])
         )[:4]
-        sup_rec_ids = tuple(
-            dict.fromkeys([eid for eid in (rec_ev_id, *all_doc_ev_ids, diag_ev_id) if eid])
-        )[:3]
-
-        mid = assess["mid"]
-        med_temp = mid("temperature")
-        choice = diag_res["choice"]
 
         hypotheses_list: List[Hypothesis] = []
         missing_measurements: List[str] = list(unavailable_channels)
@@ -661,38 +706,247 @@ class _QwenSimulationExecutor:
                 )
             )
 
-        proposal = RawDiagnosisProposal(
+        eff_context = context
+        handoff_count = 0
+        stop_reason = "resolved_on_initial_pass"
+        draft_proposal = RawDiagnosisProposal(
             hypotheses=tuple(hypotheses_list),
-            recommendations=(
-                Recommendation(
-                    recommendation_id="rec-1",
-                    action=rec_res["choice"],
-                    purpose=rec_purpose,
-                    priority="immediate" if primary_cause in ("motor_stall", "overheating", "mechanical_overload") else "scheduled",
-                    supporting_evidence_ids=sup_rec_ids,
-                ),
-            ),
+            recommendations=(),
             limitations=tuple(dict.fromkeys(limitations_list)),
             model_version=self.model_version,
             prompt_version=self.prompt_version,
             model_is_substitute=False,
         )
+        followup = plan_targeted_retrieval_followup(
+            proposal=draft_proposal,
+            observed_channels=self._permitted_channels,
+            passages_count=len(context.retrieved_passages),
+            local_cases_count=len(context.retrieved_local_cases),
+        )
+        if followup is not None and handoff_count < MAX_AGENT_HANDOFFS and hasattr(self._app, "knowledge"):
+            handoff_count += 1
+            trace.append(
+                _trace_step(
+                    4,
+                    "root_cause_analysis",
+                    "llm_or_constrained_reasoner",
+                    received=f"Qwen Call #1 over {len(canonical_ledger)} ledger entries",
+                    action=(
+                        f"Selected '{choice}' (uncertainty={hypotheses_list[0].uncertainty}). "
+                        f"Handoff ({handoff_count}/{MAX_AGENT_HANDOFFS}) requested: {followup['reason']}"
+                    ),
+                    passed_onward=f"Targeted search={list(followup['symptoms'][:5])}",
+                    handoff_to="knowledge_retrieval",
+                )
+            )
+            handoff_count += 1
+            factory_ids = ()
+            if hasattr(self._app, "assets"):
+                factory_ids = tuple(
+                    self._app.assets.get_factory_ids_for_machine(
+                        context.job.machine_id, tenant_id=context.job.tenant_id
+                    )
+                )
+            ret2 = self._app.knowledge.retrieve_for_incident(
+                RetrievalQuery(
+                    tenant_id=context.job.tenant_id,
+                    machine_id=context.job.machine_id,
+                    target_incident_id=context.job.job_id,
+                    observed_channels=self._permitted_channels,
+                    symptoms=tuple(followup["symptoms"]),
+                    equipment_tags=(context.job.machine_id, "motor"),
+                    factory_ids=factory_ids,
+                    max_passages=4,
+                    max_local_cases=3,
+                )
+            )
+            seen_p_ids = {p.passage.passage_id for p in context.retrieved_passages}
+            seen_c_ids = {(c.case.case_id, c.case.version) for c in context.retrieved_local_cases}
+            new_p = [p for p in ret2.passages if p.passage.passage_id not in seen_p_ids]
+            new_c = [c for c in ret2.local_cases if (c.case.case_id, c.case.version) not in seen_c_ids]
+            merged_p = tuple(list(context.retrieved_passages) + new_p)
+            merged_c = tuple(list(context.retrieved_local_cases) + new_c)
+            eff_context = PinnedDiagnosticContext(
+                job=context.job,
+                attempt=context.attempt,
+                pinned_observations=context.pinned_observations,
+                profile=context.profile,
+                baseline=context.baseline,
+                temperature_summary=context.temperature_summary,
+                temperature_score=context.temperature_score,
+                retrieved_passages=merged_p,
+                retrieved_local_cases=merged_c,
+                companion_observations=context.companion_observations,
+                admitted_shared_cases=context.admitted_shared_cases,
+                external_assessment=context.external_assessment,
+                limitations=context.limitations,
+            )
+            canonical_ledger = self._app.diagnosis.build_evidence_ledger(
+                eff_context, admitted_shared_cases=eff_context.admitted_shared_cases
+            )
+            for idx_p, pas in enumerate(eff_context.retrieved_passages, 1):
+                key = f"manual_{idx_p}"
+                ledger_dict[key] = pas.passage.text
+                sources[key] = f"{pas.document_title} (v{pas.document_revision}) · {pas.passage.section_locator} · {pas.passage.heading}"
+                matching_entry = next(
+                    (e for e in canonical_ledger if e.source_ref == pas.evidence_id), None
+                )
+                if matching_entry:
+                    doc_key_to_entry[key] = matching_entry
+                citations[key] = {
+                    "key": key,
+                    "evidence_id": pas.evidence_id,
+                    "ledger_id": matching_entry.evidence_id if matching_entry else None,
+                    "revision_id": pas.passage.revision_id,
+                    "document_title": pas.document_title,
+                    "document_revision": pas.document_revision,
+                    "source_type": pas.source_type,
+                    "heading": pas.passage.heading,
+                    "section_locator": pas.passage.section_locator,
+                    "text": pas.passage.text,
+                    "retrieval_reason": getattr(pas, "retrieval_reason", ""),
+                }
+                for action in checks:
+                    if key not in references[action] and set(pas.passage.channel_tags).intersection(references[action]):
+                        references[action].append(key)
+            self._trace_out["ledger_dict"] = dict(ledger_dict)
+            self._trace_out["sources"] = sources
+            self._trace_out["citations"] = citations
+            self._trace_out["canonical_ledger"] = canonical_ledger
+            self._trace_out["retrieved_passages"] = eff_context.retrieved_passages
+
+            trace.append(
+                _trace_step(
+                    5,
+                    "knowledge_retrieval",
+                    "deterministic_rag",
+                    received=f"Targeted followup ({followup['focus']})",
+                    action=f"Pass-2 discovered {len(new_p)} additional passage(s) and {len(new_c)} local case(s).",
+                    passed_onward=f"{len(merged_p)} total passages",
+                    handoff_to="root_cause_analysis",
+                )
+            )
+            draft_proposal, stop_reason = apply_targeted_discriminant_evidence(
+                proposal=draft_proposal,
+                passages=merged_p,
+                local_cases=merged_c,
+                shared_cases=eff_context.admitted_shared_cases,
+                ledger=canonical_ledger,
+            )
+            if stop_reason == "resolved_on_initial_pass" and (new_p or new_c):
+                stop_reason = "enriched_via_targeted_retrieval"
+            hypotheses_list = list(draft_proposal.hypotheses)
+            if hypotheses_list:
+                primary_cause = hypotheses_list[0].suspected_cause
+            limitations_list = list(dict.fromkeys(list(limitations_list) + list(draft_proposal.limitations)))
+            trace.append(
+                _trace_step(
+                    6,
+                    "root_cause_analysis",
+                    "llm_or_constrained_reasoner",
+                    received=f"Refined Pass-2 evidence ledger ({len(canonical_ledger)} entries)",
+                    action=f"Finalized '{primary_cause}' (uncertainty={hypotheses_list[0].uncertainty if hypotheses_list else 'unresolved'}; stop_reason={stop_reason}).",
+                    passed_onward=f"Leading={primary_cause}, stop_reason={stop_reason}",
+                    handoff_to="recommendation",
+                )
+            )
+        else:
+            trace.append(
+                _trace_step(
+                    4,
+                    "root_cause_analysis",
+                    "llm_or_constrained_reasoner",
+                    received=f"Qwen Call #1 over {len(canonical_ledger)} ledger entries",
+                    action=f"Selected '{choice}' ({primary_cause}) without requiring extra handoff.",
+                    passed_onward=f"Leading={primary_cause}, uncertainty={hypotheses_list[0].uncertainty}",
+                    handoff_to="recommendation",
+                )
+            )
+
+        # Separate Qwen Call #2: Recommendation
+        rec_evidence_input = {**ledger_dict, "hypothesis": diag_res["choice"]}
+        rec_res = self._model_fn(rec_task, rec_evidence_input, checks, references)
+        rec_purpose = CHECKS.get(rec_res["choice"], "Verify asset subsystem before maintenance action.")
+        self._trace_out["recommendation_call"] = {
+            "call_number": 2,
+            "role": "recommendation",
+            "task": rec_task,
+            "checks": list(checks),
+            "result": {**rec_res, "purpose": rec_purpose},
+            "citation": citations.get(rec_res["evidence"]),
+        }
+
+        rec_ev_id = _map_key_to_ledger_id(rec_res["evidence"])
+        all_doc_ev_ids = [e.evidence_id for e in canonical_ledger if e.source_type == "document_passage"]
+        sup_rec_ids = tuple(
+            dict.fromkeys([eid for eid in (rec_ev_id, *all_doc_ev_ids, diag_ev_id) if eid])
+        )[:3]
+
+        rec_obj = (
+            draft_proposal.recommendations[0]
+            if stop_reason in ("conflicting_evidence_abstention", "resolved_via_targeted_retrieval")
+            and draft_proposal.recommendations
+            else Recommendation(
+                recommendation_id="rec-1",
+                action=rec_res["choice"],
+                purpose=rec_purpose,
+                priority="immediate" if primary_cause in ("motor_stall", "overheating", "mechanical_overload") else "scheduled",
+                supporting_evidence_ids=sup_rec_ids,
+            )
+        )
+        trace.append(
+            _trace_step(
+                len(trace) + 1,
+                "recommendation",
+                "llm_or_advisory_rule",
+                received=f"Qwen Call #2 cited {rec_res['evidence']}",
+                action=f"Generated cited advisory action (human-review gated): {rec_obj.action}",
+                passed_onward=rec_obj.action,
+                handoff_to="report_and_chat",
+            )
+        )
+        trace.append(
+            _trace_step(
+                len(trace) + 1,
+                "report_and_chat",
+                "grounded_synthesis",
+                received="Validated diagnosis, citations, and bounded multi-agent trace",
+                action="Packaged run record for engineer review, grounded chat, and report export.",
+                passed_onward="Ready for engineer decision",
+                handoff_to="engineer_decision",
+            )
+        )
+        self._trace_out["agent_trace"] = list(trace)
+        self._trace_out["stop_reason"] = stop_reason
+        self._trace_out["handoff_count"] = handoff_count
+
+        proposal = RawDiagnosisProposal(
+            hypotheses=tuple(hypotheses_list),
+            recommendations=(rec_obj,),
+            limitations=tuple(dict.fromkeys(limitations_list)),
+            model_version=self.model_version,
+            prompt_version=self.prompt_version,
+            model_is_substitute=False,
+            agent_trace=tuple(trace),
+            stop_reason=stop_reason,
+        )
 
         # Map output.evidence_refs_used to source_refs matching InvestigationWorker expectations
         ev_to_src = {e.evidence_id: e.source_ref for e in canonical_ledger}
         used_source_refs = tuple(
-            dict.fromkeys(ev_to_src[eid] for eid in (sup_diag_ids + sup_rec_ids) if eid in ev_to_src)
+            dict.fromkeys(ev_to_src[eid] for eid in (sup_diag_ids + rec_obj.supporting_evidence_ids) if eid in ev_to_src)
         )
 
         return LiveModelDiagnosisOutput(
             suspected_cause=primary_cause,
-            summary=f"{choice}. Recommended check: {rec_res['choice']}.",
+            summary=f"{choice}. Recommended check: {rec_obj.action}.",
             uncertainty=hypotheses_list[0].uncertainty,
             uncertainty_reason=hypotheses_list[0].uncertainty_reason,
             evidence_refs_used=used_source_refs,
             limitations=tuple(dict.fromkeys(limitations_list)),
             model_is_substitute=False,
             raw_proposal=proposal,
+            updated_context=eff_context,
         )
 
 
@@ -707,6 +961,7 @@ def _generate_machine_stream(
     base_temp: float,
     base_vib: float,
     base_curr: float,
+    base_press: float = 6.9,
     seed: int = 42,
     duration_seconds: float = float(DURATION),
     reporting_interval_seconds: float = 1.0,
@@ -716,7 +971,7 @@ def _generate_machine_stream(
     interval = float(reporting_interval_seconds)
     onset = 10.0 if duration >= 15.0 else round(duration * 0.4, 2)
 
-    if scenario == "normal":
+    if scenario in ("normal", "pressure_drop"):
         gen_out = HealthyMotorGenerator(
             HealthyGeneratorConfig(
                 start_time=start_time,
@@ -846,7 +1101,29 @@ def _generate_machine_stream(
 
     stream = gen_out[0] if isinstance(gen_out, tuple) else gen_out
     allowed = {c.lower() for c in permitted_channels}
-    return [r for r in stream if r.channel.lower() in allowed]
+    filtered = [r for r in stream if r.channel.lower() in allowed]
+    if "pressure" in allowed:
+        start_dt = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
+        seen_times = sorted({r.observed_at for r in stream})
+        for idx, obs_ts in enumerate(seen_times):
+            sec = (datetime.fromisoformat(obs_ts.replace("Z", "+00:00")) - start_dt).total_seconds()
+            if scenario == "pressure_drop" and sec >= onset:
+                p_val = max(4.2, round(base_press - min(2.0, (sec - onset + 1.0) * 0.28), 3))
+            else:
+                wiggle = ((idx + int(seed)) % 3 - 1) * 0.04
+                p_val = round(base_press + wiggle, 3)
+            filtered.append(
+                ReplayReading(
+                    event_id=f"sim-press-{idx + 1}",
+                    source_id=source_id,
+                    channel="pressure",
+                    value=p_val,
+                    unit="bar",
+                    observed_at=obs_ts,
+                    machine_id=machine_id,
+                )
+            )
+    return filtered
 
 
 def run_authorized_machine_simulation(
@@ -1034,6 +1311,7 @@ def run_authorized_machine_simulation(
         base_temp = _nominal("temperature", 62.5, 69.5)
         base_vib = _nominal("vibration", 2.5, 4.1)
         base_curr = _nominal("current", 9.4, 12.0)
+        base_press = _nominal("pressure", 6.9, 8.5)
 
         now_clock = app.clock() if hasattr(app, "clock") else datetime.now(timezone.utc)
         if now_clock.tzinfo is None:
@@ -1052,6 +1330,7 @@ def run_authorized_machine_simulation(
             base_temp=base_temp,
             base_vib=base_vib,
             base_curr=base_curr,
+            base_press=base_press,
             seed=int(seed),
             duration_seconds=eff_duration,
             reporting_interval_seconds=eff_interval,
@@ -1091,6 +1370,8 @@ def run_authorized_machine_simulation(
             primary_channel = "vibration"
         elif scenario_meta["id"] == "stall" and "current" in permitted_channels:
             primary_channel = "current"
+        elif scenario_meta["id"] == "pressure_drop" and "pressure" in permitted_channels:
+            primary_channel = "pressure"
 
         window = app.build_evidence_window(
             machine_id=machine.machine_id,
@@ -1208,7 +1489,7 @@ def run_authorized_machine_simulation(
                 target_incident_id=job.job_id,
                 operating_regime=active_baseline.operating_regime if active_baseline else "nominal",
                 observed_channels=permitted_channels,
-                unavailable_channels=tuple(c for c in CHANNELS if c not in permitted_channels),
+                unavailable_channels=tuple(c for c in ALL_TELEMETRY_CHANNELS if c not in permitted_channels),
                 symptoms=tuple(fallback_assess["symptoms"]),
                 equipment_tags=(machine.machine_id, "motor"),
                 factory_ids=factory_ids,
@@ -1227,9 +1508,11 @@ def run_authorized_machine_simulation(
                 "revision_id": pas.passage.revision_id,
                 "document_title": pas.document_title,
                 "document_revision": pas.document_revision,
+                "source_type": pas.source_type,
                 "heading": pas.passage.heading,
                 "section_locator": pas.passage.section_locator,
                 "text": pas.passage.text,
+                "retrieval_reason": getattr(pas, "retrieval_reason", ""),
             }
         trace_out["ledger_dict"] = ledger_with_docs
         trace_out["sources"] = sources
@@ -1360,7 +1643,7 @@ def run_authorized_machine_simulation(
         "samples": len(all_scope_obs),
         "coverage": coverage_val,
         "observed": list(permitted_channels),
-        "unavailable_channels": [c for c in CHANNELS if c not in permitted_channels],
+        "unavailable_channels": [c for c in ALL_TELEMETRY_CHANNELS if c not in permitted_channels],
         "window": [win_start.isoformat(), win_end.isoformat()],
         "readings": readings_payload,
         "ledger": trace_out.get("ledger_dict", fallback_assess["ledger"]),
@@ -1369,6 +1652,19 @@ def run_authorized_machine_simulation(
         "model": MODEL,
         "model_is_substitute": False,
         "model_available": model_available,
+        "role_contracts": list_role_contracts(),
+        "agent_trace": (
+            list(finding_dict.get("agent_trace", ()))
+            if finding_dict and finding_dict.get("agent_trace")
+            else list(trace_out.get("agent_trace", ()))
+        ),
+        "stop_reason": (
+            finding_dict.get("stop_reason")
+            if finding_dict and finding_dict.get("stop_reason")
+            else trace_out.get("stop_reason", "")
+        ),
+        "handoff_count": int(trace_out.get("handoff_count", 0)),
+        "max_handoffs": MAX_AGENT_HANDOFFS,
         "diagnosis": diag_role_payload,
         "recommendation": rec_role_payload,
         "error": error_message,
@@ -1383,7 +1679,7 @@ def run_authorized_machine_simulation(
                 "total_samples": len(all_scope_obs),
                 "window_coverage": coverage_val,
                 "permitted_channels": list(permitted_channels),
-                "unavailable_channels": [c for c in CHANNELS if c not in permitted_channels],
+                "unavailable_channels": [c for c in ALL_TELEMETRY_CHANNELS if c not in permitted_channels],
                 "channels": trace_out.get("channel_metrics", fallback_assess["channel_metrics"]),
                 "sample_evidence_ids": [
                     f"obs:{o.source_id}:{o.event_id}"

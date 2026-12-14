@@ -7,6 +7,7 @@ Uses test-only in-memory storage.
 from __future__ import annotations
 
 import math
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -36,6 +37,10 @@ DOCUMENTED_VIBRATION_UNITS = frozenset(
     }
 )
 DOCUMENTED_CURRENT_UNITS = frozenset({"a", "amp", "amps", "ampere", "amperes"})
+DOCUMENTED_PRESSURE_UNITS = frozenset(
+    {"bar", "bars", "kpa", "kilopascal", "kilopascals", "pa", "pascal", "pascals", "psi", "mpa"}
+)
+VALID_TELEMETRY_QUALITIES = frozenset({"valid", "missing", "clipped", "sensor_fault"})
 
 
 @dataclass(frozen=True)
@@ -174,6 +179,17 @@ DEFAULT_SIMULATED_CURRENT_PROFILE = ChannelProfile(
     measurement_quantity="current_rms",
     measurement_point="motor_supply",
     aggregation_window_seconds=1.0,
+)
+
+DEFAULT_SIMULATED_PRESSURE_PROFILE = ChannelProfile(
+    channel_key="pressure",
+    version="1.0.0",
+    canonical_unit="bar",
+    accepted_unit_aliases=("bar", "bars", "kPa", "kpa", "kilopascal", "Pa", "pa", "psi", "MPa"),
+    expected_reporting_interval_seconds=1.0,
+    plausibility_bounds=None,
+    measurement_quantity="pressure",
+    measurement_point="discharge_manifold",
 )
 
 
@@ -326,6 +342,26 @@ def validate_current_reading(value: Any, unit: Any) -> float:
     return val
 
 
+def validate_pressure_reading(value: Any, unit: Any) -> float:
+    """Validate that pressure is a finite non-negative number with a documented pressure unit."""
+    val = validate_finite_number(value, "pressure")
+    if val < 0.0:
+        raise ValueError(
+            f"Invalid pressure value: gauge/line pressure must be non-negative, got {value!r}"
+        )
+
+    if not isinstance(unit, str) or not unit.strip():
+        raise ValueError("Invalid pressure unit: non-empty string required")
+
+    norm_unit = unit.strip().lower()
+    if norm_unit not in DOCUMENTED_PRESSURE_UNITS:
+        raise ValueError(
+            f"Incompatible unit '{unit}' for pressure channel. Accepted units: {sorted(DOCUMENTED_PRESSURE_UNITS)}"
+        )
+
+    return val
+
+
 @dataclass(frozen=True)
 class Observation:
     """Validated telemetry observation."""
@@ -341,6 +377,32 @@ class Observation:
     provenance: str  # "simulated" or "physical"
     run_scope: str = "live"
     profile_version: Optional[str] = "1.0.0"
+    quality: str = "valid"
+
+
+@dataclass(frozen=True)
+class TelemetryQualityIssue:
+    """Recorded quality flag rejection (missing, clipped, sensor_fault) kept separate from valid twin state."""
+
+    issue_id: str
+    source_id: str
+    machine_id: str
+    channel: str
+    quality: str
+    raw_value: Optional[float]
+    unit: str
+    observed_at: str
+    recorded_at: str
+    reason: str
+    run_scope: str = "live"
+
+
+class QualityRejectedError(ValueError):
+    """Raised when an incoming telemetry payload carries a non-valid quality flag."""
+
+    def __init__(self, message: str, issue: Optional[TelemetryQualityIssue] = None) -> None:
+        super().__init__(message)
+        self.issue = issue
 
 
 class TestOnlyInMemoryTelemetryRepository:
@@ -353,6 +415,7 @@ class TestOnlyInMemoryTelemetryRepository:
         self.observations: List[Observation] = []
         # Deduplication index by (source_id, run_scope, event_id)
         self.by_key: Dict[Tuple[str, str, str], Observation] = {}
+        self.quality_issues: List[TelemetryQualityIssue] = []
         self.channel_profiles: Dict[str, ChannelProfile] = {}
         self.machine_channel_profiles: Dict[Tuple[str, str], ChannelProfile] = {}
         self.versioned_profiles: Dict[Tuple[Optional[str], str, str], ChannelProfile] = {}
@@ -366,6 +429,23 @@ class TestOnlyInMemoryTelemetryRepository:
     def add_observation(self, obs: Observation) -> None:
         self.observations.append(obs)
         self.by_key[(obs.source_id, obs.run_scope, obs.event_id)] = obs
+
+    def add_quality_issue(self, issue: TelemetryQualityIssue) -> None:
+        self.quality_issues.append(issue)
+
+    def list_quality_issues(
+        self,
+        machine_id: str,
+        *,
+        run_scope: str = "live",
+        limit: int = 20,
+    ) -> List[TelemetryQualityIssue]:
+        scope = run_scope or "live"
+        matches = [
+            q for q in self.quality_issues if q.machine_id == machine_id and q.run_scope == scope
+        ]
+        matches.sort(key=lambda q: q.recorded_at, reverse=True)
+        return matches[: max(1, limit)]
 
     def list_observations(self) -> List[Observation]:
         return list(self.observations)
@@ -495,6 +575,7 @@ class TelemetryService:
             DEFAULT_SIMULATED_TEMPERATURE_PROFILE,
             DEFAULT_SIMULATED_VIBRATION_PROFILE,
             DEFAULT_SIMULATED_CURRENT_PROFILE,
+            DEFAULT_SIMULATED_PRESSURE_PROFILE,
         ):
             if self._repo.get_profile(default_profile.channel_key) is None:
                 self.register_channel_profile(default_profile)
@@ -558,6 +639,51 @@ class TelemetryService:
         """Retrieve channel profile by channel key, optional machine ID, and optional version."""
         return self._repo.get_profile(channel_key, machine_id=machine_id, version=version)
 
+    def record_quality_issue(
+        self,
+        *,
+        source_id: str,
+        machine_id: str,
+        channel: str,
+        quality: str,
+        raw_value: Any = None,
+        unit: str = "",
+        observed_at: str = "",
+        reason: str = "",
+        run_scope: str = "live",
+    ) -> TelemetryQualityIssue:
+        now_dt = self._clock()
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        numeric_raw: Optional[float] = None
+        if raw_value is not None and not isinstance(raw_value, bool) and isinstance(raw_value, (int, float)):
+            if math.isfinite(raw_value):
+                numeric_raw = float(raw_value)
+        issue = TelemetryQualityIssue(
+            issue_id=f"qi-{uuid.uuid4().hex[:12]}",
+            source_id=source_id,
+            machine_id=machine_id,
+            channel=(channel or "").lower(),
+            quality=(quality or "sensor_fault").strip().lower(),
+            raw_value=numeric_raw,
+            unit=str(unit or ""),
+            observed_at=str(observed_at or now_dt.isoformat()),
+            recorded_at=now_dt.isoformat(),
+            reason=reason or f"Telemetry reading flagged as '{quality}'",
+            run_scope=run_scope or "live",
+        )
+        self._repo.add_quality_issue(issue)
+        return issue
+
+    def list_quality_issues(
+        self,
+        machine_id: str,
+        *,
+        run_scope: str = "live",
+        limit: int = 20,
+    ) -> List[TelemetryQualityIssue]:
+        return self._repo.list_quality_issues(machine_id, run_scope=run_scope, limit=limit)
+
     def record_reading(
         self,
         event_id: str,
@@ -569,8 +695,19 @@ class TelemetryService:
         machine_id: Optional[str] = None,
         run_scope: str = "live",
         received_at: Optional[str] = None,
+        quality: str = "valid",
     ) -> Tuple[Observation, bool]:
         """Validate and record an incoming telemetry reading."""
+        norm_quality = (quality or "valid").strip().lower()
+        if norm_quality not in VALID_TELEMETRY_QUALITIES:
+            raise ValueError(
+                f"Unsupported telemetry quality '{quality}'. Allowed: {sorted(VALID_TELEMETRY_QUALITIES)}"
+            )
+        if norm_quality != "valid":
+            raise ValueError(
+                f"Telemetry reading flagged with quality '{norm_quality}' and excluded from valid twin state"
+            )
+
         validate_iso_timestamp(observed_at)
         norm_channel = channel.lower() if isinstance(channel, str) else ""
 
@@ -582,6 +719,8 @@ class TelemetryService:
             value = validate_vibration_reading(value, unit)
         elif norm_channel == "current":
             value = validate_current_reading(value, unit)
+        elif norm_channel == "pressure":
+            value = validate_pressure_reading(value, unit)
         else:
             value = validate_finite_number(value, norm_channel or "channel")
 
@@ -650,6 +789,7 @@ class TelemetryService:
             provenance=binding.source_type,
             run_scope=run_scope,
             profile_version=profile.version if profile else "1.0.0",
+            quality="valid",
         )
 
         self._repo.add_observation(obs)

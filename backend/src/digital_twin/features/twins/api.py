@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIRequestHandler
@@ -200,7 +200,14 @@ class TwinHttpAdapter:
                 body=json.dumps({"error": "Machine not found or access denied"}).encode("utf-8"),
             )
 
-        # Format 200 OK response with the four channels and Cache-Control: no-store
+        issues = self.app.list_telemetry_quality_issues(
+            machine_id=machine_id,
+            session_token=session_token if session_token else None,
+            run_scope="live",
+            limit=10,
+        ) or []
+
+        # Format 200 OK response with channels, quality metadata, and Cache-Control: no-store
         channels_payload: Dict[str, Any] = {}
         for channel_name, snapshot in twin_state.channels.items():
             channels_payload[channel_name] = {
@@ -209,6 +216,7 @@ class TwinHttpAdapter:
                 "unit": snapshot.unit,
                 "observed_at": snapshot.observed_at,
                 "freshness": snapshot.freshness,
+                "quality": snapshot.quality,
                 "source_id": snapshot.source_id,
                 "provenance": snapshot.provenance,
                 "source_provenance": snapshot.provenance,
@@ -217,6 +225,7 @@ class TwinHttpAdapter:
         response_dict = {
             "machine_id": twin_state.machine_id,
             "channels": channels_payload,
+            "quality_issues": [asdict(q) for q in issues],
         }
 
         return HttpResponse(

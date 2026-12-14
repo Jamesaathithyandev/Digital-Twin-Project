@@ -11,8 +11,9 @@ const ROLE_TABS = [
   ['monitoring', '1. Monitoring'],
   ['anomaly_detection', '2. Anomaly detection'],
   ['retrieval', '3. Retrieval'],
-  ['diagnosis', '4. Diagnosis · Qwen #1'],
-  ['recommendation', '5. Recommendation · Qwen #2'],
+  ['diagnosis', '4. Diagnosis'],
+  ['recommendation', '5. Recommendation'],
+  ['agent_trace', '6. Workflow trace'],
 ];
 
 export function RoleWorkbench({
@@ -173,23 +174,25 @@ export function RoleWorkbench({
             border: '1px solid #ffffff16',
             display: 'flex',
             flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
             gap: '8px 16px',
-            fontSize: 12.5,
+            fontSize: 13,
           }}
           data-testid="run-metadata-bar"
         >
           <span>
-            Run ID: <code data-testid="sim-run-id">{analysis.run_id}</code>
+            <strong>{analysis.machine?.display_name}</strong> · Isolated run ({analysis.job_status})
           </span>
-          <span>
-            Scope: <code>{analysis.run_scope}</code> (isolated from live twin)
-          </span>
-          <span>
-            Investigation: <code data-testid="sim-job-id">{analysis.job_id}</code> ({analysis.job_status})
-          </span>
-          <span>
-            Machine: <strong>{analysis.machine?.display_name}</strong>
-          </span>
+          <details>
+            <summary style={{ cursor: 'pointer', color: 'var(--accent)' }}>Technical details</summary>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px', marginTop: 6, fontSize: 12 }}>
+              <span>Run ID: <code data-testid="sim-run-id">{analysis.run_id}</code></span>
+              <span>Scope: <code>{analysis.run_scope}</code></span>
+              <span>Investigation: <code data-testid="sim-job-id">{analysis.job_id}</code></span>
+              {analysis.stop_reason && <span>Stop reason: <code>{analysis.stop_reason}</code></span>}
+            </div>
+          </details>
         </div>
       )}
 
@@ -338,14 +341,26 @@ export function RoleWorkbench({
                       <strong>
                         {p.document_title} (v{p.document_revision}) · {p.section_locator}
                       </strong>
-                      <button
-                        type="button"
-                        onClick={() => openCitation(p.evidence_id, p)}
-                        data-testid={`btn-cite-passage-${idx}`}
-                      >
-                        Read source
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        {p.source_type && (
+                          <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 999, background: '#393543', color: '#decffb' }}>
+                            {p.source_type.replaceAll('_', ' ')}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openCitation(p.evidence_id, p)}
+                          data-testid={`btn-cite-passage-${idx}`}
+                        >
+                          Read source
+                        </button>
+                      </div>
                     </div>
+                    {p.retrieval_reason && (
+                      <p style={{ margin: '4px 0 0', fontSize: 12, color: '#9ee8d8' }} data-testid={`retrieval-reason-${idx}`}>
+                        Why retrieved: {p.retrieval_reason}
+                      </p>
+                    )}
                     <p style={{ margin: '5px 0 0', fontSize: 13 }}>{p.text}</p>
                     <small>Citation ID: <code>{p.evidence_id}</code></small>
                   </div>
@@ -543,6 +558,33 @@ export function RoleWorkbench({
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {activeRole === 'agent_trace' && (
+            <div className="role-output" data-testid="role-panel-agent-trace" style={{ gridTemplateColumns: '1fr' }}>
+              <div className="role-result">
+                <h4>6-Agent Coordinated Execution Trace</h4>
+                <p style={{ fontSize: 13, color: 'var(--quiet)' }}>
+                  Stop reason: <code>{analysis.stop_reason || 'resolved_on_initial_pass'}</code> · Bounded handoffs:{' '}
+                  <code>{analysis.handoff_count ?? 0} / {analysis.max_handoffs ?? 4}</code>
+                </p>
+                {(analysis.agent_trace || []).length === 0 ? (
+                  <p>No extended handoff steps recorded for this run.</p>
+                ) : (
+                  <ol style={{ margin: '8px 0 0', paddingLeft: 18, display: 'grid', gap: 8 }}>
+                    {analysis.agent_trace.map((st, idx) => (
+                      <li key={idx} style={{ fontSize: 13 }}>
+                        <strong>Step {st.step_index}: {st.role.replaceAll('_', ' ')}</strong>{' '}
+                        <span style={{ color: 'var(--accent)' }}>({st.mode})</span> — {st.action}
+                        <div style={{ fontSize: 12, color: 'var(--quiet)' }}>
+                          Received: {st.received} → Passed onward: {st.passed_onward}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
             </div>
           )}
         </>

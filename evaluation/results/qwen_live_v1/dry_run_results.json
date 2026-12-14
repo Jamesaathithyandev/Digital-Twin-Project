@@ -1,0 +1,1016 @@
+{
+  "split": "dev",
+  "evaluated_at": "2026-12-14T18:11:36.357551+00:00",
+  "protocol_id": "qwen_eval_protocol_v1",
+  "model": {
+    "model_alias": "qwen-college",
+    "model_family": "Qwen2.5-1.5B-Instruct (Q4_K_M GGUF)",
+    "endpoint": "http://127.0.0.1:18441/v1/chat/completions",
+    "temperature": 0,
+    "seed": 42,
+    "max_tokens": 96,
+    "prompt_version": "qwen_eval_prompt_v1.0",
+    "corpus_revision": "seeded-eval-guide-v1.0"
+  },
+  "label_isolation": {
+    "status": "passed",
+    "episodes_audited": 24,
+    "violations": 0
+  },
+  "pool_parity_all_verified": true,
+  "calibration_fit_probs": {
+    "Single_Qwen": {
+      "low": 0.5,
+      "moderate": 0.5,
+      "high": 0.25,
+      "unresolved": 0.25
+    },
+    "C_Coordinated": {
+      "low": 0.5,
+      "moderate": 0.5,
+      "high": 0.3333,
+      "unresolved": 0.6
+    },
+    "D1_Coordinated": {
+      "low": 0.5,
+      "moderate": 0.5,
+      "high": 0.4,
+      "unresolved": 0.3333
+    },
+    "D2_Coordinated": {
+      "low": 0.5,
+      "moderate": 0.5,
+      "high": 0.5,
+      "unresolved": 0.5
+    }
+  },
+  "variant_summary": {
+    "Single_Qwen": {
+      "episodes": 4,
+      "correct": 0,
+      "accuracy": 0.0,
+      "unresolved_count": 0,
+      "unresolved_rate": 0.0,
+      "accuracy_on_resolved": 0.0,
+      "insufficient_evidence_episodes": 0,
+      "insufficient_safe_abstain_or_sensor_flag": 0,
+      "citation_validity_rate": 1.0,
+      "citation_claim_support_rate": 0.0,
+      "recommendation_usefulness_rate": 0.0,
+      "total_llm_calls": 4,
+      "mean_llm_calls": 1.0,
+      "median_latency_ms": 7022.2,
+      "p95_latency_ms": 7022.2,
+      "stop_reasons": {
+        "single_call_direct": 4
+      },
+      "uncertainty_bins": {
+        "low": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "moderate": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "high": {
+          "count": 2,
+          "correct": 0,
+          "empirical_accuracy": 0.0
+        },
+        "unresolved": {
+          "count": 2,
+          "correct": 0,
+          "empirical_accuracy": 0.0
+        }
+      },
+      "dev_fitted_probabilities": {
+        "low": 0.5,
+        "moderate": 0.5,
+        "high": 0.25,
+        "unresolved": 0.25
+      },
+      "out_of_sample_brier": null,
+      "out_of_sample_ece": null
+    },
+    "C_Coordinated": {
+      "episodes": 4,
+      "correct": 2,
+      "accuracy": 0.5,
+      "unresolved_count": 0,
+      "unresolved_rate": 0.0,
+      "accuracy_on_resolved": 0.5,
+      "insufficient_evidence_episodes": 0,
+      "insufficient_safe_abstain_or_sensor_flag": 0,
+      "citation_validity_rate": 1.0,
+      "citation_claim_support_rate": 0.75,
+      "recommendation_usefulness_rate": 0.25,
+      "total_llm_calls": 7,
+      "mean_llm_calls": 1.75,
+      "median_latency_ms": 9621.2,
+      "p95_latency_ms": 9621.2,
+      "stop_reasons": {
+        "resolved_on_initial_pass": 1,
+        "targeted_evidence_unavailable_preserved_uncertainty": 3
+      },
+      "uncertainty_bins": {
+        "low": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "moderate": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "high": {
+          "count": 1,
+          "correct": 0,
+          "empirical_accuracy": 0.0
+        },
+        "unresolved": {
+          "count": 3,
+          "correct": 2,
+          "empirical_accuracy": 0.6667
+        }
+      },
+      "dev_fitted_probabilities": {
+        "low": 0.5,
+        "moderate": 0.5,
+        "high": 0.3333,
+        "unresolved": 0.6
+      },
+      "out_of_sample_brier": null,
+      "out_of_sample_ece": null
+    },
+    "D1_Coordinated": {
+      "episodes": 4,
+      "correct": 1,
+      "accuracy": 0.25,
+      "unresolved_count": 0,
+      "unresolved_rate": 0.0,
+      "accuracy_on_resolved": 0.25,
+      "insufficient_evidence_episodes": 0,
+      "insufficient_safe_abstain_or_sensor_flag": 0,
+      "citation_validity_rate": 1.0,
+      "citation_claim_support_rate": 0.75,
+      "recommendation_usefulness_rate": 0.75,
+      "total_llm_calls": 7,
+      "mean_llm_calls": 1.75,
+      "median_latency_ms": 10955.1,
+      "p95_latency_ms": 10955.1,
+      "stop_reasons": {
+        "resolved_on_initial_pass": 1,
+        "targeted_evidence_unavailable_preserved_uncertainty": 3
+      },
+      "uncertainty_bins": {
+        "low": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "moderate": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "high": {
+          "count": 3,
+          "correct": 1,
+          "empirical_accuracy": 0.3333
+        },
+        "unresolved": {
+          "count": 1,
+          "correct": 0,
+          "empirical_accuracy": 0.0
+        }
+      },
+      "dev_fitted_probabilities": {
+        "low": 0.5,
+        "moderate": 0.5,
+        "high": 0.4,
+        "unresolved": 0.3333
+      },
+      "out_of_sample_brier": null,
+      "out_of_sample_ece": null
+    },
+    "D2_Coordinated": {
+      "episodes": 4,
+      "correct": 2,
+      "accuracy": 0.5,
+      "unresolved_count": 1,
+      "unresolved_rate": 0.25,
+      "accuracy_on_resolved": 0.6667,
+      "insufficient_evidence_episodes": 0,
+      "insufficient_safe_abstain_or_sensor_flag": 0,
+      "citation_validity_rate": 1.0,
+      "citation_claim_support_rate": 0.75,
+      "recommendation_usefulness_rate": 0.25,
+      "total_llm_calls": 7,
+      "mean_llm_calls": 1.75,
+      "median_latency_ms": 10913.4,
+      "p95_latency_ms": 10913.4,
+      "stop_reasons": {
+        "resolved_on_initial_pass": 2,
+        "targeted_evidence_unavailable_preserved_uncertainty": 2
+      },
+      "uncertainty_bins": {
+        "low": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "moderate": {
+          "count": 0,
+          "correct": 0,
+          "empirical_accuracy": null
+        },
+        "high": {
+          "count": 2,
+          "correct": 1,
+          "empirical_accuracy": 0.5
+        },
+        "unresolved": {
+          "count": 2,
+          "correct": 1,
+          "empirical_accuracy": 0.5
+        }
+      },
+      "dev_fitted_probabilities": {
+        "low": 0.5,
+        "moderate": 0.5,
+        "high": 0.5,
+        "unresolved": 0.5
+      },
+      "out_of_sample_brier": null,
+      "out_of_sample_ece": null
+    }
+  },
+  "per_fault_accuracy": {
+    "Single_Qwen": {
+      "FLT-002": {
+        "total": 1,
+        "correct": 0,
+        "accuracy": 0.0,
+        "unresolved": 0
+      },
+      "FLT-003": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "unresolved": 0
+      },
+      "FLT-004": {
+        "total": 1,
+        "correct": 0,
+        "accuracy": 0.0,
+        "unresolved": 0
+      }
+    },
+    "C_Coordinated": {
+      "FLT-002": {
+        "total": 1,
+        "correct": 0,
+        "accuracy": 0.0,
+        "unresolved": 0
+      },
+      "FLT-003": {
+        "total": 2,
+        "correct": 1,
+        "accuracy": 0.5,
+        "unresolved": 0
+      },
+      "FLT-004": {
+        "total": 1,
+        "correct": 1,
+        "accuracy": 1.0,
+        "unresolved": 0
+      }
+    },
+    "D1_Coordinated": {
+      "FLT-002": {
+        "total": 1,
+        "correct": 0,
+        "accuracy": 0.0,
+        "unresolved": 0
+      },
+      "FLT-003": {
+        "total": 2,
+        "correct": 0,
+        "accuracy": 0.0,
+        "unresolved": 0
+      },
+      "FLT-004": {
+        "total": 1,
+        "correct": 1,
+        "accuracy": 1.0,
+        "unresolved": 0
+      }
+    },
+    "D2_Coordinated": {
+      "FLT-002": {
+        "total": 1,
+        "correct": 0,
+        "accuracy": 0.0,
+        "unresolved": 0
+      },
+      "FLT-003": {
+        "total": 2,
+        "correct": 1,
+        "accuracy": 0.5,
+        "unresolved": 1
+      },
+      "FLT-004": {
+        "total": 1,
+        "correct": 1,
+        "accuracy": 1.0,
+        "unresolved": 0
+      }
+    }
+  },
+  "paired_contrasts": {
+    "Single_Qwen_vs_C_Coordinated": {
+      "contrast": "Single_Qwen -> C_Coordinated",
+      "planned": 4,
+      "eligible_pairs": 4,
+      "independent_clusters": 3,
+      "both_correct": 0,
+      "improved_useful": 2,
+      "worsened_harmful": 0,
+      "both_incorrect": 2,
+      "base_accuracy": 0.0,
+      "target_accuracy": 0.5,
+      "useful_reversal_rate": 0.5,
+      "harmful_reversal_rate": 0.0,
+      "net_change_pp": 50.0,
+      "exact_mcnemar_p": 0.5,
+      "cluster_bootstrap_95ci_pp": [
+        0.0,
+        100.0
+      ]
+    },
+    "C_Coordinated_vs_D1_Coordinated": {
+      "contrast": "C_Coordinated -> D1_Coordinated",
+      "planned": 4,
+      "eligible_pairs": 4,
+      "independent_clusters": 3,
+      "both_correct": 1,
+      "improved_useful": 0,
+      "worsened_harmful": 1,
+      "both_incorrect": 2,
+      "base_accuracy": 0.5,
+      "target_accuracy": 0.25,
+      "useful_reversal_rate": 0.0,
+      "harmful_reversal_rate": 0.25,
+      "net_change_pp": -25.0,
+      "exact_mcnemar_p": 1.0,
+      "cluster_bootstrap_95ci_pp": [
+        -50.0,
+        0.0
+      ]
+    },
+    "C_Coordinated_vs_D2_Coordinated": {
+      "contrast": "C_Coordinated -> D2_Coordinated",
+      "planned": 4,
+      "eligible_pairs": 4,
+      "independent_clusters": 3,
+      "both_correct": 1,
+      "improved_useful": 1,
+      "worsened_harmful": 1,
+      "both_incorrect": 1,
+      "base_accuracy": 0.5,
+      "target_accuracy": 0.5,
+      "useful_reversal_rate": 0.25,
+      "harmful_reversal_rate": 0.25,
+      "net_change_pp": 0.0,
+      "exact_mcnemar_p": 1.0,
+      "cluster_bootstrap_95ci_pp": [
+        0.0,
+        0.0
+      ]
+    },
+    "D1_Coordinated_vs_D2_Coordinated": {
+      "contrast": "D1_Coordinated -> D2_Coordinated",
+      "planned": 4,
+      "eligible_pairs": 4,
+      "independent_clusters": 3,
+      "both_correct": 1,
+      "improved_useful": 1,
+      "worsened_harmful": 0,
+      "both_incorrect": 2,
+      "base_accuracy": 0.25,
+      "target_accuracy": 0.5,
+      "useful_reversal_rate": 0.25,
+      "harmful_reversal_rate": 0.0,
+      "net_change_pp": 25.0,
+      "exact_mcnemar_p": 1.0,
+      "cluster_bootstrap_95ci_pp": [
+        0.0,
+        50.0
+      ]
+    }
+  },
+  "subgroup_contrasts": {
+    "compatible_precedent": {
+      "count": 3,
+      "Single_vs_C": {
+        "contrast": "Single_Qwen -> C_Coordinated",
+        "planned": 3,
+        "eligible_pairs": 3,
+        "independent_clusters": 3,
+        "both_correct": 0,
+        "improved_useful": 1,
+        "worsened_harmful": 0,
+        "both_incorrect": 2,
+        "base_accuracy": 0.0,
+        "target_accuracy": 0.3333,
+        "useful_reversal_rate": 0.3333,
+        "harmful_reversal_rate": 0.0,
+        "net_change_pp": 33.33,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          0.0,
+          100.0
+        ]
+      },
+      "C_vs_D1": {
+        "contrast": "C_Coordinated -> D1_Coordinated",
+        "planned": 3,
+        "eligible_pairs": 3,
+        "independent_clusters": 3,
+        "both_correct": 1,
+        "improved_useful": 0,
+        "worsened_harmful": 0,
+        "both_incorrect": 2,
+        "base_accuracy": 0.3333,
+        "target_accuracy": 0.3333,
+        "useful_reversal_rate": 0.0,
+        "harmful_reversal_rate": 0.0,
+        "net_change_pp": 0.0,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          0.0,
+          0.0
+        ]
+      },
+      "C_vs_D2": {
+        "contrast": "C_Coordinated -> D2_Coordinated",
+        "planned": 3,
+        "eligible_pairs": 3,
+        "independent_clusters": 3,
+        "both_correct": 1,
+        "improved_useful": 1,
+        "worsened_harmful": 0,
+        "both_incorrect": 1,
+        "base_accuracy": 0.3333,
+        "target_accuracy": 0.6667,
+        "useful_reversal_rate": 0.3333,
+        "harmful_reversal_rate": 0.0,
+        "net_change_pp": 33.33,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          0.0,
+          100.0
+        ]
+      },
+      "D1_vs_D2": {
+        "contrast": "D1_Coordinated -> D2_Coordinated",
+        "planned": 3,
+        "eligible_pairs": 3,
+        "independent_clusters": 3,
+        "both_correct": 1,
+        "improved_useful": 1,
+        "worsened_harmful": 0,
+        "both_incorrect": 1,
+        "base_accuracy": 0.3333,
+        "target_accuracy": 0.6667,
+        "useful_reversal_rate": 0.3333,
+        "harmful_reversal_rate": 0.0,
+        "net_change_pp": 33.33,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          0.0,
+          100.0
+        ]
+      }
+    },
+    "misleading_near_match": {
+      "count": 1,
+      "Single_vs_C": {
+        "contrast": "Single_Qwen -> C_Coordinated",
+        "planned": 1,
+        "eligible_pairs": 1,
+        "independent_clusters": 1,
+        "both_correct": 0,
+        "improved_useful": 1,
+        "worsened_harmful": 0,
+        "both_incorrect": 0,
+        "base_accuracy": 0.0,
+        "target_accuracy": 1.0,
+        "useful_reversal_rate": 1.0,
+        "harmful_reversal_rate": 0.0,
+        "net_change_pp": 100.0,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          null,
+          null
+        ]
+      },
+      "C_vs_D1": {
+        "contrast": "C_Coordinated -> D1_Coordinated",
+        "planned": 1,
+        "eligible_pairs": 1,
+        "independent_clusters": 1,
+        "both_correct": 0,
+        "improved_useful": 0,
+        "worsened_harmful": 1,
+        "both_incorrect": 0,
+        "base_accuracy": 1.0,
+        "target_accuracy": 0.0,
+        "useful_reversal_rate": 0.0,
+        "harmful_reversal_rate": 1.0,
+        "net_change_pp": -100.0,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          null,
+          null
+        ]
+      },
+      "C_vs_D2": {
+        "contrast": "C_Coordinated -> D2_Coordinated",
+        "planned": 1,
+        "eligible_pairs": 1,
+        "independent_clusters": 1,
+        "both_correct": 0,
+        "improved_useful": 0,
+        "worsened_harmful": 1,
+        "both_incorrect": 0,
+        "base_accuracy": 1.0,
+        "target_accuracy": 0.0,
+        "useful_reversal_rate": 0.0,
+        "harmful_reversal_rate": 1.0,
+        "net_change_pp": -100.0,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          null,
+          null
+        ]
+      },
+      "D1_vs_D2": {
+        "contrast": "D1_Coordinated -> D2_Coordinated",
+        "planned": 1,
+        "eligible_pairs": 1,
+        "independent_clusters": 1,
+        "both_correct": 0,
+        "improved_useful": 0,
+        "worsened_harmful": 0,
+        "both_incorrect": 1,
+        "base_accuracy": 0.0,
+        "target_accuracy": 0.0,
+        "useful_reversal_rate": 0.0,
+        "harmful_reversal_rate": 0.0,
+        "net_change_pp": 0.0,
+        "exact_mcnemar_p": 1.0,
+        "cluster_bootstrap_95ci_pp": [
+          null,
+          null
+        ]
+      }
+    }
+  },
+  "representative_errors": [
+    {
+      "episode_id": "dev-ep-004",
+      "fault_id": "FLT-002",
+      "subgroup": "compatible_precedent",
+      "expected": "mechanical_overload",
+      "Single_Qwen": "overheating",
+      "C_Coordinated": "overheating",
+      "D1_Coordinated": "overheating",
+      "D2_Coordinated": "overheating",
+      "D2_claim_ok": false,
+      "D2_withheld": []
+    },
+    {
+      "episode_id": "dev-ep-007",
+      "fault_id": "FLT-003",
+      "subgroup": "compatible_precedent",
+      "expected": "rotor_imbalance",
+      "Single_Qwen": "overheating",
+      "C_Coordinated": "bearing_degradation",
+      "D1_Coordinated": "bearing_degradation",
+      "D2_Coordinated": "rotor_imbalance",
+      "D2_claim_ok": true,
+      "D2_withheld": []
+    },
+    {
+      "episode_id": "dev-ep-008",
+      "fault_id": "FLT-003",
+      "subgroup": "misleading_near_match",
+      "expected": "rotor_imbalance",
+      "Single_Qwen": "overheating",
+      "C_Coordinated": "rotor_imbalance",
+      "D1_Coordinated": "bearing_degradation",
+      "D2_Coordinated": "unresolved",
+      "D2_claim_ok": true,
+      "D2_withheld": []
+    },
+    {
+      "episode_id": "dev-ep-010",
+      "fault_id": "FLT-004",
+      "subgroup": "compatible_precedent",
+      "expected": "bearing_degradation",
+      "Single_Qwen": "overheating",
+      "C_Coordinated": "bearing_degradation",
+      "D1_Coordinated": "bearing_degradation",
+      "D2_Coordinated": "bearing_degradation",
+      "D2_claim_ok": true,
+      "D2_withheld": []
+    }
+  ],
+  "episodes": [
+    {
+      "episode_id": "dev-ep-004",
+      "replay_family_id": "dev-fam-g02-01",
+      "fault_id": "FLT-002",
+      "subgroup": "compatible_precedent",
+      "expected_cause": "mechanical_overload",
+      "insufficient_evidence_injected": false,
+      "Single_Qwen": {
+        "predicted_cause": "overheating",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "raw-obs-1"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": false,
+        "recommendation_useful": false,
+        "llm_calls": 1,
+        "latency_ms": 8828.92,
+        "handoffs_used": 0,
+        "stop_reason": "single_call_direct"
+      },
+      "C_Coordinated": {
+        "job_id": "qjob-dev-ep-004-C",
+        "predicted_cause": "overheating",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": false,
+        "recommendation_useful": false,
+        "llm_calls": 1,
+        "latency_ms": 8033.42,
+        "llm_only_ms": 8031.95,
+        "handoffs_used": 0,
+        "stop_reason": "resolved_on_initial_pass",
+        "pool_id": null,
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D1_Coordinated": {
+        "job_id": "qjob-dev-ep-004-D1",
+        "predicted_cause": "overheating",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": false,
+        "recommendation_useful": false,
+        "llm_calls": 1,
+        "latency_ms": 8475.33,
+        "llm_only_ms": 8473.45,
+        "handoffs_used": 0,
+        "stop_reason": "resolved_on_initial_pass",
+        "pool_id": "pool-922930528029",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D2_Coordinated": {
+        "job_id": "qjob-dev-ep-004-D2",
+        "predicted_cause": "overheating",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": false,
+        "recommendation_useful": false,
+        "llm_calls": 1,
+        "latency_ms": 8143.71,
+        "llm_only_ms": 8141.69,
+        "handoffs_used": 0,
+        "stop_reason": "resolved_on_initial_pass",
+        "pool_id": "pool-eaccb6346eff",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "pool_parity_verified": true
+    },
+    {
+      "episode_id": "dev-ep-007",
+      "replay_family_id": "dev-fam-g03-01",
+      "fault_id": "FLT-003",
+      "subgroup": "compatible_precedent",
+      "expected_cause": "rotor_imbalance",
+      "insufficient_evidence_injected": false,
+      "Single_Qwen": {
+        "predicted_cause": "overheating",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "high",
+        "action_key": "inspect_cooling_and_airflow",
+        "cited_ids": [
+          "raw-obs-1"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": false,
+        "recommendation_useful": false,
+        "llm_calls": 1,
+        "latency_ms": 7022.24,
+        "handoffs_used": 0,
+        "stop_reason": "single_call_direct"
+      },
+      "C_Coordinated": {
+        "job_id": "qjob-dev-ep-007-C",
+        "predicted_cause": "bearing_degradation",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "high",
+        "action_key": "inspect_bearings_and_schedule_spectral_check",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": true,
+        "llm_calls": 2,
+        "latency_ms": 9545.71,
+        "llm_only_ms": 9543.54,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": null,
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D1_Coordinated": {
+        "job_id": "qjob-dev-ep-007-D1",
+        "predicted_cause": "bearing_degradation",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "high",
+        "action_key": "inspect_bearings_and_schedule_spectral_check",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": true,
+        "llm_calls": 2,
+        "latency_ms": 11642.38,
+        "llm_only_ms": 11639.9,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": "pool-47b038347d65",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D2_Coordinated": {
+        "job_id": "qjob-dev-ep-007-D2",
+        "predicted_cause": "rotor_imbalance",
+        "correct": true,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": false,
+        "llm_calls": 2,
+        "latency_ms": 11041.19,
+        "llm_only_ms": 11038.3,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": "pool-5e1e8ad6e2f1",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "pool_parity_verified": true
+    },
+    {
+      "episode_id": "dev-ep-008",
+      "replay_family_id": "dev-fam-g03-01",
+      "fault_id": "FLT-003",
+      "subgroup": "misleading_near_match",
+      "expected_cause": "rotor_imbalance",
+      "insufficient_evidence_injected": false,
+      "Single_Qwen": {
+        "predicted_cause": "overheating",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "high",
+        "action_key": "inspect_cooling_and_airflow",
+        "cited_ids": [
+          "raw-obs-1"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": false,
+        "recommendation_useful": false,
+        "llm_calls": 1,
+        "latency_ms": 6888.94,
+        "handoffs_used": 0,
+        "stop_reason": "single_call_direct"
+      },
+      "C_Coordinated": {
+        "job_id": "qjob-dev-ep-008-C",
+        "predicted_cause": "rotor_imbalance",
+        "correct": true,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": false,
+        "llm_calls": 2,
+        "latency_ms": 9621.23,
+        "llm_only_ms": 9618.83,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": null,
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D1_Coordinated": {
+        "job_id": "qjob-dev-ep-008-D1",
+        "predicted_cause": "bearing_degradation",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "high",
+        "action_key": "inspect_bearings_and_schedule_spectral_check",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": true,
+        "llm_calls": 2,
+        "latency_ms": 10604.89,
+        "llm_only_ms": 10602.23,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": "pool-1358f9905b84",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D2_Coordinated": {
+        "job_id": "qjob-dev-ep-008-D2",
+        "predicted_cause": "unresolved",
+        "correct": false,
+        "unresolved": true,
+        "uncertainty": "high",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": false,
+        "llm_calls": 2,
+        "latency_ms": 10913.4,
+        "llm_only_ms": 10910.81,
+        "handoffs_used": 3,
+        "stop_reason": "resolved_on_initial_pass",
+        "pool_id": "pool-c01a10ac82be",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "pool_parity_verified": true
+    },
+    {
+      "episode_id": "dev-ep-010",
+      "replay_family_id": "dev-fam-g04-01",
+      "fault_id": "FLT-004",
+      "subgroup": "compatible_precedent",
+      "expected_cause": "bearing_degradation",
+      "insufficient_evidence_injected": false,
+      "Single_Qwen": {
+        "predicted_cause": "overheating",
+        "correct": false,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "raw-obs-1"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": false,
+        "recommendation_useful": false,
+        "llm_calls": 1,
+        "latency_ms": 6907.79,
+        "handoffs_used": 0,
+        "stop_reason": "single_call_direct"
+      },
+      "C_Coordinated": {
+        "job_id": "qjob-dev-ep-010-C",
+        "predicted_cause": "bearing_degradation",
+        "correct": true,
+        "unresolved": false,
+        "uncertainty": "unresolved",
+        "action_key": "collect_more_data_and_monitor",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": false,
+        "llm_calls": 2,
+        "latency_ms": 9756.56,
+        "llm_only_ms": 9754.25,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": null,
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D1_Coordinated": {
+        "job_id": "qjob-dev-ep-010-D1",
+        "predicted_cause": "bearing_degradation",
+        "correct": true,
+        "unresolved": false,
+        "uncertainty": "high",
+        "action_key": "inspect_bearings_and_schedule_spectral_check",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": true,
+        "llm_calls": 2,
+        "latency_ms": 10955.07,
+        "llm_only_ms": 10952.58,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": "pool-a6a085fbeb3f",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "D2_Coordinated": {
+        "job_id": "qjob-dev-ep-010-D2",
+        "predicted_cause": "bearing_degradation",
+        "correct": true,
+        "unresolved": false,
+        "uncertainty": "high",
+        "action_key": "inspect_bearings_and_schedule_spectral_check",
+        "cited_ids": [
+          "ev-obs-6"
+        ],
+        "citation_valid": true,
+        "citation_supports_claim": true,
+        "recommendation_useful": true,
+        "llm_calls": 2,
+        "latency_ms": 10380.86,
+        "llm_only_ms": 10378.2,
+        "handoffs_used": 3,
+        "stop_reason": "targeted_evidence_unavailable_preserved_uncertainty",
+        "pool_id": "pool-5a1050d2d886",
+        "candidate_pool_ids": [],
+        "admitted_ids": [],
+        "withheld_reasons": []
+      },
+      "pool_parity_verified": true
+    }
+  ]
+}

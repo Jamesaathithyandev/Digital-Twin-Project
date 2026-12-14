@@ -1,0 +1,52 @@
+{
+  "protocol_id": "qwen_eval_protocol_v1",
+  "protocol_version": "1.0.0",
+  "frozen_date": "2026-12-14",
+  "purpose": "Empirically evaluate live local Qwen2.5-1.5B-Instruct across rule/statistical baselines, single-call vs coordinated multi-agent workflow, and C vs D1 vs D2 knowledge exchange with strict dev/held-out split separation.",
+  "archived_substitute_benchmark": {
+    "results_dir": "evaluation/results/archive_pilot_v1",
+    "reasoner_class": "DeterministicSystemCReasoner",
+    "note": "Kept completely separate from live Qwen results; substitute runs never substitute for real model inference."
+  },
+  "model_runtime": {
+    "model_alias": "qwen-college",
+    "model_family": "Qwen2.5-1.5B-Instruct (Q4_K_M GGUF)",
+    "endpoint": "http://127.0.0.1:18441/v1/chat/completions",
+    "temperature": 0,
+    "seed": 42,
+    "max_tokens": 96,
+    "prompt_version": "qwen_eval_prompt_v1.0",
+    "corpus_revision": "seeded-eval-guide-v1.0"
+  },
+  "splits": {
+    "dev": {
+      "purpose": "Threshold selection for System B anomaly detector and empirical uncertainty calibration bin fitting.",
+      "fault_episodes": 18,
+      "healthy_episodes": 6
+    },
+    "held_out": {
+      "purpose": "Frozen out-of-sample evaluation across disjoint replay families and seeds.",
+      "fault_episodes": 60,
+      "healthy_episodes": 18
+    }
+  },
+  "anomaly_detector": {
+    "system_a_fixed_threshold_c": 80.0,
+    "candidate_z_thresholds": [2.0, 2.5, 3.0, 3.5, 4.0],
+    "scale_floor": 0.5,
+    "consecutive_windows_required": 2,
+    "episode_match_tolerance_seconds": 5.0
+  },
+  "variants": [
+    "Single_Qwen",
+    "C_Coordinated",
+    "D1_Coordinated",
+    "D2_Coordinated"
+  ],
+  "bootstrap_seed": 20261214,
+  "bootstrap_resamples": 1000,
+  "human_ui_study": {
+    "status": "PENDING_HUMAN_PARTICIPANTS",
+    "protocol_doc": "documentations/UI_Evaluation_Study_Protocol.md"
+  }
+}
